@@ -2,4 +2,12 @@
 logs/
 trash/
 backups/
+skills/golang-cli/
+skills/golang-concurrency/
+skills/golang-continuous-integration/
+skills/golang-error-handling/
+skills/golang-lint/
+skills/golang-modernize/
+skills/golang-testing/
+skills/charmbracelet/
 # END SKILLSHARE MANAGED

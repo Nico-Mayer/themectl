@@ -1,0 +1,177 @@
+{
+  "version": 1,
+  "entries": {
+    "charmbracelet": {
+      "source": "github.com/aaronflorey/agent-skills/skills/charmbracelet",
+      "type": "github-subdir",
+      "installed_at": "2026-11-03T09:57:49.5430163+01:00",
+      "repo_url": "https://github.com/aaronflorey/agent-skills.git",
+      "subdir": "skills/charmbracelet",
+      "version": "0014c3b",
+      "tree_hash": "162fabfc6b2e41331c4e66734865d84d77718573",
+      "commit": "0014c3be5ab8c0b9fed9f96823b3019d0bda1bd0",
+      "file_hashes": {
+        "SKILL.md": "sha256:26053496198ba19560bca0d0e46f9859a6e980485cd998c0aa968fefb94f4d4c",
+        "SOURCES.md": "sha256:74b5351dc2bfc0169d714d7cd6b4a3374f9066d9507e5ff6f0c6bc5be7c83d0a",
+        "references/api-surface.md": "sha256:524560a8b5e0f5b0ca8f641264cdef5dc3505f9eef4f4f43ded4df5195573b0f",
+        "references/bubbles.md": "sha256:e344b0a1d2c6570ec839be9ec7bc1d7bea181fcc205b4df0ccff9fb36e9dab66",
+        "references/bubbletea-core.md": "sha256:9ea9cc9b69d7ab3e4b28f5469c25176bc48fc00aa5549f256dcad7cbb30c64c0",
+        "references/bubbletea-patterns.md": "sha256:036118a6b884109c94b9d898c57590230a0298915fd45c0946c55fbd010e700a",
+        "references/common-use-cases.md": "sha256:e5b3316833ac783eeecb05e0007dc81b71cca4a958b93f2843c6f1a132d5470f",
+        "references/examples.md": "sha256:7bcc59f6c81d938b0f1db7e7c3440ee0f4d9201b1ed433dd30c45a4059071822",
+        "references/glamour.md": "sha256:8ffff3c4c9b9b37e8a7758e8661aeb91c7f15e44c0fa338d8c41dc48b22f3f19",
+        "references/huh.md": "sha256:79c7679475484a182784bed63c149ae67ed4bba7fa3bdf637fb4ee2a71185698",
+        "references/lipgloss.md": "sha256:b61c9c1356695e559b2d91d06d25535046c8da12e866f1647f4852644b9accc2",
+        "references/log.md": "sha256:181d0653281b1cdb8225e0e10cc920bb5a5989e3aab7134943051a592e38cbc0",
+        "references/troubleshooting-workarounds.md": "sha256:ee759cfe19d0fbeb59c0fc8465d78b924ebbaa17178e86f9943f8f38ae4f819a",
+        "references/wish.md": "sha256:96ec55e0093636c63ee1ae42564eecf77bfb3125d3d8356ef108406ff85732b4"
+      }
+    },
+    "golang-cli": {
+      "source": "github.com/samber/cc-skills-golang/skills/golang-cli",
+      "type": "github-subdir",
+      "installed_at": "2026-11-03T09:53:36.4178285+01:00",
+      "repo_url": "https://github.com/samber/cc-skills-golang.git",
+      "subdir": "skills/golang-cli",
+      "version": "bb1d43d",
+      "tree_hash": "4071324aab5e048c94ea84e9d5a72f71bd221d90",
+      "commit": "bb1d43d98a3f8ab639a0042f90d0ec524e39a477",
+      "file_hashes": {
+        "SKILL.md": "sha256:da9eef3871a94cccbcbab77c2b3a5990e7fe00d9434f3728cb427e520ae77311",
+        "assets/examples/args.go": "sha256:024d75e8fcb55ce84930b2e07b7f464d8f9eb2b55f47eb0cd6b1abb6e9bb3ae9",
+        "assets/examples/cli_test.go": "sha256:0086d4f0f075744519d2366c87fc90e5a7c1739b6bfa5b5dc430d5f79bfd6226",
+        "assets/examples/completion.go": "sha256:3e91ac78c36d706bb6db5b6395f62f08c5176460de1d52870a11b5753fda3b1e",
+        "assets/examples/config.go": "sha256:24f6c7653b90b141c8f1dec2be9c4b22198fd3d66de9cd2d64dc73ddf40954a4",
+        "assets/examples/exit_codes.go": "sha256:27d02ca34c939fe7c7c1f663c9a6bddfb6c3dd5eabc68890f72ff32e2a085965",
+        "assets/examples/flags.go": "sha256:d8a7164364e6a4d69c5eb57fe866d6793f41d8b8c6f09d2e2df1b2140083e038",
+        "assets/examples/go.mod": "sha256:fd364ee1dbc1fa462527ad9e8bb061d58ebdf7da73c20d04472977bea3ffc63a",
+        "assets/examples/main.go": "sha256:f529e3cfddb3915dffb882bc0f7f63cd5e0cc60a18cb4c8b92359b5f069a4dd1",
+        "assets/examples/output.go": "sha256:1520680bb6fe50cc3f95bd8b6237fa53a4bba5ef334e46424d1aaecd2f5bdb30",
+        "assets/examples/root.go": "sha256:fe6429593d1a91c9c0d729719e9a0eda4cb661815cccd713c7c5918e7abafe47",
+        "assets/examples/serve.go": "sha256:0b8c5253a1cd6e6c14875d640c2f7aadb9c3ad1b9cb213ff5d6845f595ad07aa",
+        "assets/examples/signal.go": "sha256:620e92cdf1a0c21f6fbd6a5d2786bc599d8b957a47ae68ba25af81f5f3f693c0",
+        "assets/examples/version.go": "sha256:660668240b0eebb5f7f506f2446ea357b6bfdf15f3842d7c7aa0b1db4b83fda6",
+        "evals/evals.json": "sha256:b2a08339a212d386e4743db83335030f98c13c73fd1dd201544d78918d662acf"
+      }
+    },
+    "golang-concurrency": {
+      "source": "github.com/samber/cc-skills-golang/skills/golang-concurrency",
+      "type": "github-subdir",
+      "installed_at": "2026-11-03T09:53:36.8032342+01:00",
+      "repo_url": "https://github.com/samber/cc-skills-golang.git",
+      "subdir": "skills/golang-concurrency",
+      "version": "bb1d43d",
+      "tree_hash": "8396cc7b30ae9ec5dfd64b4b00b5bd6eb5460e78",
+      "commit": "bb1d43d98a3f8ab639a0042f90d0ec524e39a477",
+      "file_hashes": {
+        "SKILL.md": "sha256:b56255b765a50c1052c5d71cd60ddb1c2ef643ce3b447aa195ba81f31d10bd1c",
+        "evals/evals.json": "sha256:045fcac623f3549608df0409edfd7863e9580249ae447499266e3a3d96798959",
+        "references/channels-and-select.md": "sha256:3435dee63817a2829b48fbfbaebe25bbb448008d4d06e0e739c2f070b78328ab",
+        "references/pipelines.md": "sha256:c1b3f3dc4273370c61631328de11ec19b2fa1000c22ddff50d06bca059dd5d70",
+        "references/sync-primitives.md": "sha256:f54e4343942feef72b2f371e5b67156469f82fd2ea0e4f2634c957530926d6de"
+      }
+    },
+    "golang-continuous-integration": {
+      "source": "github.com/samber/cc-skills-golang/skills/golang-continuous-integration",
+      "type": "github-subdir",
+      "installed_at": "2026-11-03T09:53:37.2228138+01:00",
+      "repo_url": "https://github.com/samber/cc-skills-golang.git",
+      "subdir": "skills/golang-continuous-integration",
+      "version": "bb1d43d",
+      "tree_hash": "bbc64878f84f3fcdb41184715fe90f64bd42b920",
+      "commit": "bb1d43d98a3f8ab639a0042f90d0ec524e39a477",
+      "file_hashes": {
+        "SKILL.md": "sha256:106f80606011f563fb56565095d08f3eb21f06771577a124c8522088671b9b3b",
+        "assets/claude-code-review.yml": "sha256:44dc118833565ccc5540a6544356c1c62920b819ca493b542a9eece3584693c6",
+        "assets/codecov.yml": "sha256:6fd9fcc281e3c5e78636e8722c5ce6dfa235bc86319a645629f79d0557235365",
+        "assets/codeql-config.yml": "sha256:e656a4bfd48df5172a6bbc627ccc9cc9afee27317c37444c19cd24b0a37c0cf7",
+        "assets/copilot-review-instructions.md": "sha256:87fc280e934242e129e66a2f51a85de22cec15fd3f553ddc02881ef9aa673fff",
+        "assets/dependabot-auto-merge.yml": "sha256:bf51d1604c483aa4fe68be861570203b77cacc06b08ec6f1b448b1641ee87d76",
+        "assets/dependabot.yml": "sha256:e0e1bc6589c17fa8bac435fb7c8087dabf36da82fd4ce6c7fbd0017353237c3e",
+        "assets/docker.yml": "sha256:96e9b83fdde1f01ed0ac63d602395fd57aa2918b340f66d741d3d5785ef60db1",
+        "assets/goreleaser-cli.yml": "sha256:71443d4d6baca1aa79601ef18faa48a6557caf889036556633d4518a1e141e50",
+        "assets/goreleaser-lib.yml": "sha256:55962e46bab389746bebc001b08ba242766fa0a79c36aa925561aa8899a76cd8",
+        "assets/goreleaser-monorepo.yml": "sha256:3726554731cd2baa084aea59b177637cc8c981f8fcc75040e53b87fc86978162",
+        "assets/integration.yml": "sha256:66d55a41c058e816d851d4dc2099b8e3d299d95b85897abb912f0652c86b01b8",
+        "assets/lint.yml": "sha256:f97f43de7ea822d7906d1d360f321826933ec288cb6369d95be19fcad14a0dfc",
+        "assets/release.yml": "sha256:a99ceea9da5f6de14fb97f89c3edddbd6e5167015528554d129261db4f61c05e",
+        "assets/renovate.json": "sha256:56eebfd3354023f302c10758023b1604f50da79ad035124dfd416ac5ed32ebcd",
+        "assets/security.yml": "sha256:fe3de422399a07791960e058974c76d2ce27d5e0a347ae0a24be5cf1eebec987",
+        "assets/test.yml": "sha256:4f6eb041bd997f941335b95f22c4c63d41b8ca01ed6e88b4902bdc346e132de8",
+        "evals/evals.json": "sha256:f0e334bbc94d27b89b0c6a885638a7319faddac69a4dff0453dcb00515dc53e7",
+        "references/repo-security.md": "sha256:925b28aa8119f497c0a08cb7547d7d9bdcf4cc0831a0fb43ee08a628ae28b8bc"
+      }
+    },
+    "golang-error-handling": {
+      "source": "github.com/samber/cc-skills-golang/skills/golang-error-handling",
+      "type": "github-subdir",
+      "installed_at": "2026-11-03T09:53:36.6824639+01:00",
+      "repo_url": "https://github.com/samber/cc-skills-golang.git",
+      "subdir": "skills/golang-error-handling",
+      "version": "bb1d43d",
+      "tree_hash": "aaad19ba1ebd07b7498f30805f40ae56087d81e6",
+      "commit": "bb1d43d98a3f8ab639a0042f90d0ec524e39a477",
+      "file_hashes": {
+        "SKILL.md": "sha256:536c25e624c3cf3def98962d9f89db07b258cde6c9e7fd17009a9eb204ba631f",
+        "evals/evals.json": "sha256:a7b58b4f717745e606b067c1f65c93db55182b4a561b8ffa43158a7f64515fa7",
+        "references/error-creation.md": "sha256:8a5bda5a543ef7774ddc240cd198d34871222ed0335474df599d162f09d253c2",
+        "references/error-handling.md": "sha256:ab9c510305a1fe043502a04fe935f16dac2f95c585820ae9f0568afb2a56d357",
+        "references/error-wrapping.md": "sha256:6293caf2c41eef243dffbc2dbd17d045770f9a04e8ce910c4452b3d2b6abce06"
+      }
+    },
+    "golang-lint": {
+      "source": "github.com/samber/cc-skills-golang/skills/golang-lint",
+      "type": "github-subdir",
+      "installed_at": "2026-11-03T09:53:37.0579213+01:00",
+      "repo_url": "https://github.com/samber/cc-skills-golang.git",
+      "subdir": "skills/golang-lint",
+      "version": "bb1d43d",
+      "tree_hash": "1395527150c90db1097a367137bd2ff1bb5566b2",
+      "commit": "bb1d43d98a3f8ab639a0042f90d0ec524e39a477",
+      "file_hashes": {
+        "SKILL.md": "sha256:45e510222626ab4367e7831dcef2560c9c54a7f489ec4219eec89f4fdc4e6930",
+        "assets/.golangci.yml": "sha256:ad4284596f57d66bcdbc92687011a4dce1699cc684283eb172cd3dd91047646e",
+        "evals/evals.json": "sha256:b075c4894cb663b067b5cfeaf5525ed49af1dffda24b36c458d09c2f40ffb90a",
+        "references/linter-reference.md": "sha256:0858adf98ca9cdcd8f614176008a58098a267bdbc4a5de976d7180e8a11e4f18",
+        "references/nolint-directives.md": "sha256:be12adeb536e134398243b8cee0433eb27fefabae3f13092b826198c5e461067"
+      }
+    },
+    "golang-modernize": {
+      "source": "github.com/samber/cc-skills-golang/skills/golang-modernize",
+      "type": "github-subdir",
+      "installed_at": "2026-11-03T09:53:36.9448273+01:00",
+      "repo_url": "https://github.com/samber/cc-skills-golang.git",
+      "subdir": "skills/golang-modernize",
+      "version": "bb1d43d",
+      "tree_hash": "b94386e9996fcfc57e65c50b0f489cce15c86f9f",
+      "commit": "bb1d43d98a3f8ab639a0042f90d0ec524e39a477",
+      "file_hashes": {
+        "SKILL.md": "sha256:4690bd30545ecd8bd4af278684773c2cde19981aae5dd97ba45a90f5ea560c60",
+        "evals/evals.json": "sha256:e923a941e050165dbffc51553aa8f6952715fbf81c89b9c9f4e52d6711ec7a91",
+        "references/tooling.md": "sha256:4521eb3455c40f2cd59da2613e0623c871fbcd3993fa69b70dbafdc0c15e3bd9",
+        "references/versions.md": "sha256:01bfbb8e86318eae4a9faf7d6b6010a6aa2686ea958b5a5c185f66346df8ced4"
+      }
+    },
+    "golang-testing": {
+      "source": "github.com/samber/cc-skills-golang/skills/golang-testing",
+      "type": "github-subdir",
+      "installed_at": "2026-11-03T09:53:36.5845562+01:00",
+      "repo_url": "https://github.com/samber/cc-skills-golang.git",
+      "subdir": "skills/golang-testing",
+      "version": "bb1d43d",
+      "tree_hash": "dcae2aa30026d1ffba3397da2d990a0f8566fccc",
+      "commit": "bb1d43d98a3f8ab639a0042f90d0ec524e39a477",
+      "file_hashes": {
+        "SKILL.md": "sha256:55eea3ed4536df0c95fc1247382d3027d45b1d1af0a94fc9de653debae5df0f2",
+        "evals/evals.json": "sha256:bc083e8d62ff1c23d9cd734f274a5733cfc0d30bb6356e03668dd3c67ff7c92e",
+        "references/benchmarks.md": "sha256:f9de0e2e50cbb8e28684da1f99ff15fa84779150b4a8deefdf97ea3345c871f1",
+        "references/coverage.md": "sha256:b2f7af52412b084cf353ff493941ad43276cae9d197470db2287b5d2c5a1aebf",
+        "references/examples.md": "sha256:40c070f0a83898edbc0c87c034fc2281d9c2b04e0514c94aa1ff07b802b575c5",
+        "references/helpers.md": "sha256:8c71d253a246e66b8249022c96d7e8892f5bfc2156b02a36673c321db2c843f4",
+        "references/http-testing.md": "sha256:39381274d7887651b86bde513085835f52860aa0832eb6f945f79c008f240e0f",
+        "references/integration-testing.md": "sha256:a29e725c58a1c2feaf16470db7eb4f8394aa36a476df92a792ac026c950d0b85",
+        "references/mocking.md": "sha256:65558f907dea483831aea4aca50b1d6f1b64f92803bc2446f6a550a6d6c5c33a"
+      }
+    }
+  }
+}
