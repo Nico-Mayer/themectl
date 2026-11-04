@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "entries": {
+    "rust-best-practices": {
+      "source": "github.com/apollographql/skills/skills/rust-best-practices",
+      "type": "github-subdir",
+      "installed_at": "2026-11-04T12:25:02.6336143+01:00",
+      "repo_url": "https://github.com/apollographql/skills.git",
+      "subdir": "skills/rust-best-practices",
+      "version": "9dda139",
+      "tree_hash": "b641cd05036ae1833560f3ea3072028e8efa7cae",
+      "commit": "9dda1397730370aeb8df4ff8f2015c34c86b5003",
+      "file_hashes": {
+        "SKILL.md": "sha256:b1651a95a2c36a8350c033449f52d07eebfdbf08e3bd1d5b22c4b7f55f7aa17c",
+        "references/chapter_01.md": "sha256:def0d5dc6ad2c8e143aed03c888c3f55b7f2b8f245c563e970f8fa951f7d7b52",
+        "references/chapter_02.md": "sha256:3b5d4ad26ce444770a05d91f737cc48417cb5bac94b2ab1587fc8de536bdcbb9",
+        "references/chapter_03.md": "sha256:fd673405cc1b5094d44d59eac4634e35525d7103d34b43178ee37277f392e15f",
+        "references/chapter_04.md": "sha256:5189a1118c41c25426357a14ad4e651e931443f1aefc241ea79689cb694175bf",
+        "references/chapter_05.md": "sha256:fb753a7515e11c1bc84d853d8b6d3442dd810d607f2b153595248d57232b8d38",
+        "references/chapter_06.md": "sha256:cff0a6826a23a9c4337700757cc67f4741aa4be81cd56925601b110752d38534",
+        "references/chapter_07.md": "sha256:be71105ee9123fe2dff6673d85fc854eafd281fbfa6e8778216d3f3a8d0ffaad",
+        "references/chapter_08.md": "sha256:54c1548a28586ebb373fe508ce0d885d78bc83e579aabd89836d2a53f7129a8b",
+        "references/chapter_09.md": "sha256:bdd59af111d402e4385c77e26fa6d53fc113e40ef678a9cf7aaff221e5c21917"
+      }
+    }
+  },
+  "audit_accepted": {
+    "rust-best-practices": [
+      "6644c57e8e2e40c1c95c3324b325b97371e82c114f6257c838493be655e30d4c",
+      "72b224aab059e45b2117afa4bd136bbfa1e594c59b277d3949524e661b8cb6a5"
+    ]
+  }
+}
