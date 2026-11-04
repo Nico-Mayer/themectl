@@ -52,6 +52,12 @@ specs when done. Use `/opsx:explore` to think a topic through first.
 
 - Plugins in JS, run by `rquickjs`. Plugins export `check`, `supports`,
   `apply` and `reset`, like the old Go `Integration` interface.
+- Builtins and plugins share one contract and one enable list; users cannot
+  tell them apart. Builtins are Rust, only for what needs native OS APIs:
+  `system-appearance` and `wallpaper` on macOS and Windows. Apps and Linux
+  desktops are JS plugins.
+- The core chooses, targets apply: the core resolves appearance and picks
+  the wallpaper, then passes the result to builtins and plugins.
 - Plugin install: `git clone` from an https URL, commit pinned in a lockfile.
 - Plugin discovery: a GitHub repo topic.
 - Sync plugin API: no async runtime.
