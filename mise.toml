@@ -19,15 +19,12 @@ description = "Run the app"
 run = "cargo run --"
 
 [tasks.fmt]
-description = "Format the code"
-run = "cargo fmt"
+description = "Fix formatting and lint issues"
+run = "hk fix --all"
 
 [tasks.lint]
-description = "Check formatting and run clippy"
-run = [
-  "cargo fmt --check",
-  "cargo clippy --all-targets --locked -- -D warnings",
-]
+description = "Run all hk checks, including fmt and clippy"
+run = "hk check --all"
 
 [tasks.test]
 description = "Run the test suite"
