@@ -2,9 +2,9 @@
 rust = { version = "1.99", components = "rustfmt,clippy" }
 cargo-dist = "0.34"
 cargo-release = "1.1"
-"npm:@fission-ai/openspec" = "latest"
-svu = "latest"
-hk = { version = "latest", workflow = "release.yml" }
+"npm:@fission-ai/openspec" = "1"
+svu = "3"
+hk = { version = "2", workflow = "release.yml" }
 
 [shell_alias]
 mr = "mise run"
