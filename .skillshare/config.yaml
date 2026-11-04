@@ -4,24 +4,6 @@ targets:
   - universal
   - claude
 
-skills:
-  - name: golang-cli
-    source: github.com/samber/cc-skills-golang/skills/golang-cli
-  - name: golang-concurrency
-    source: github.com/samber/cc-skills-golang/skills/golang-concurrency
-  - name: golang-continuous-integration
-    source: github.com/samber/cc-skills-golang/skills/golang-continuous-integration
-  - name: golang-error-handling
-    source: github.com/samber/cc-skills-golang/skills/golang-error-handling
-  - name: golang-lint
-    source: github.com/samber/cc-skills-golang/skills/golang-lint
-  - name: golang-modernize
-    source: github.com/samber/cc-skills-golang/skills/golang-modernize
-  - name: golang-testing
-    source: github.com/samber/cc-skills-golang/skills/golang-testing
-  - name: charmbracelet
-    source: github.com/aaronflorey/agent-skills/skills/charmbracelet
-
 ignore:
   - .DS_Store
   - .git/
