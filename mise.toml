@@ -1,4 +1,7 @@
 [tools]
+rust = { version = "1.99", components = "rustfmt,clippy" }
+cargo-dist = "0.34"
+cargo-release = "1.1"
 "npm:@fission-ai/openspec" = "latest"
 svu = "latest"
 hk = { version = "latest", workflow = "release.yml" }
@@ -10,20 +13,50 @@ mr = "mise run"
 skills.dir = ".agents/skills"
 skills.auto_sync = true
 
+[tasks."."]
+description = "Run the app"
+run = "cargo run --"
+
+[tasks.fmt]
+description = "Format the code"
+run = "cargo fmt"
+
+[tasks.lint]
+description = "Check formatting and run clippy"
+run = [
+  "cargo fmt --check",
+  "cargo clippy --all-targets --locked -- -D warnings",
+]
+
+[tasks.test]
+description = "Run the test suite"
+run = "cargo test --locked"
+
+[tasks.check]
+description = "Run lint and tests"
+depends = ["lint", "test"]
+
+[tasks.build]
+description = "Build a release binary"
+run = "cargo build --release --locked"
+
+[tasks.install]
+description = "Install the binary into the cargo bin dir"
+run = "cargo install --path . --locked"
+
 [tasks.release]
-description = "Tag the next version (derived from conventional commits) and push to trigger the release workflow"
+description = "Bump, commit, tag and push the next version; CI builds the release"
 usage = 'arg "[bump]" default="next" help="next|major|minor|patch"'
 run = """
 set -e
-current=$(svu current)
-next=$(svu "$usage_bump")
+current=$(svu current --tag.prefix="")
+next=$(svu "$usage_bump" --tag.prefix="")
 if [ "$next" = "$current" ]; then
   echo "nothing to release since $current" >&2
   exit 1
 fi
 echo "releasing $current -> $next"
-git tag -m "$next" "$next"
-git push origin "$next"
+cargo release "$next" --execute --no-confirm
 """
 
 [tasks."skills:mise"]
