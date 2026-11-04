@@ -11,6 +11,9 @@ rules:
     - Include a docs task when user-facing behavior or theme/settings fields change
 
 operations:
+  propose:
+    guidance:
+      - After propose, review the proposed change in a independant subagent using /ponytail skill
   apply:
     guidance:
       - After apply, review the change using the /subagent-review skill
