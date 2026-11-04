@@ -10,7 +10,7 @@ Defines consistent, accessible, and actionable human-readable text across `theme
 Human-readable product text SHALL use a clear, direct, concise, and calm voice, with consistent terminology and sentence case for equivalent interface elements.
 
 #### Scenario: Equivalent concepts appear across commands
-- **WHEN** multiple commands refer to the same theme, family, appearance, integration, or action
+- **WHEN** multiple commands refer to the same theme, family, appearance, plugin, or action
 - **THEN** they use the same user-facing term and capitalization for that concept
 
 #### Scenario: User scans command help
