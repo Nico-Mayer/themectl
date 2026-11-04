@@ -61,12 +61,9 @@ cargo release "$next" --execute --no-confirm
 """
 
 [tasks."skills:mise"]
-description = "Sync mise skills"
+description = "Link mise tool skills for Claude"
 hide = true
-run = [
-  "mise skills sync",
-  "mise skills sync --dir .claude/skills",
-]
+run = "mise skills sync --dir .claude/skills"
 
 [tasks."skills:skillshare"]
 description = "Sync skillshare skills"
@@ -78,10 +75,7 @@ run = [
 [tasks."skills:openspec"]
 description = "Sync openspec skills"
 hide = true
-run = [
-  "openspec init --tools claude",
-  "openspec init --tools agents",
-]
+run = "openspec init --tools claude,agents"
 
 [tasks."skills:sync"]
 description = "Sync all skills"
