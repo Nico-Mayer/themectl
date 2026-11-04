@@ -9,6 +9,17 @@ local linters = new Mapping<String, Step> {
   ["check_added_large_files"] = Builtins.check_added_large_files
   ["check_case_conflict"] = Builtins.check_case_conflict
   ["detect_private_key"] = Builtins.detect_private_key
+  ["cargo_fmt"] = Builtins.cargo_fmt
+}
+
+// The builtin passes on warnings; match `mise run lint` and CI instead.
+local clippy = new Mapping<String, Step> {
+  ["cargo_clippy"] = (Builtins.cargo_clippy) {
+    check = new CommandSpec {
+      command = "cargo clippy --manifest-path {{workspace_indicator}} --all-targets --locked --quiet -- -D warnings"
+      effect = "write"
+    }
+  }
 }
 
 hooks {
@@ -22,11 +33,14 @@ hooks {
       ["conventional"] = Builtins.check_conventional_commit
     }
   }
+  ["pre-push"] {
+    steps = clippy
+  }
   ["check"] {
-    steps = linters
+    steps = (linters) { ...clippy }
   }
   ["fix"] {
     fix = true
-    steps = linters
+    steps = (linters) { ...clippy }
   }
 }
