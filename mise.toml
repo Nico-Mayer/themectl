@@ -5,6 +5,7 @@ cargo-release = "1.1"
 "npm:@fission-ai/openspec" = "1"
 svu = "3"
 hk = { version = "2", workflow = "release.yml" }
+"aqua:runkids/skillshare" = "0.28"
 
 [shell_alias]
 mr = "mise run"
@@ -86,8 +87,14 @@ run = [
   { task = "skills:openspec" },
 ]
 
+[tasks.setup]
+description = "Sync agent skills and install git hooks (skipped in CI)"
+shell = "bash -c"
+run = """
+[ -n "$CI" ] && exit 0
+mise run skills:sync
+hk install
+"""
+
 [hooks]
-postinstall = [
-  "mise run skills:sync",
-  "hk install",
-]
+postinstall = "mise run setup"
