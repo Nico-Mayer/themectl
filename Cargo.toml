@@ -1,0 +1,8 @@
+[package]
+name = "themectl"
+version = "0.10.1"
+edition = "2024"
+description = "Apply one theme across your tools"
+repository = "https://github.com/Nico-Mayer/themectl-cli"
+
+[dependencies]
