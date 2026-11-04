@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "skills": {
+    "rust-best-practices": {
+      "source": "github.com/apollographql/skills/skills/rust-best-practices",
+      "commit": "9dda1397730370aeb8df4ff8f2015c34c86b5003",
+      "tree_hash": "b641cd05036ae1833560f3ea3072028e8efa7cae"
+    }
+  }
+}

@@ -4,6 +4,10 @@ targets:
   - universal
   - claude
 
+skills:
+  - name: rust-best-practices
+    source: github.com/apollographql/skills/skills/rust-best-practices
+
 ignore:
   - .DS_Store
   - .git/
