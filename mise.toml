@@ -47,6 +47,7 @@ run = "cargo install --path . --locked"
 [tasks.release]
 description = "Bump, commit, tag and push the next version; CI builds the release"
 usage = 'arg "[bump]" default="next" help="next|major|minor|patch"'
+shell = "bash -c"
 run = """
 set -e
 current=$(svu current --tag.prefix="")
