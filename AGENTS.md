@@ -58,6 +58,9 @@ specs when done. Use `/opsx:explore` to think a topic through first.
   desktops are JS plugins.
 - The core chooses, targets apply: the core resolves appearance and picks
   the wallpaper, then passes the result to builtins and plugins.
+- Every theme must carry a palette. A plugin uses the theme's own section
+  when present and otherwise may generate a fallback theme from the
+  palette, so every plugin can work with every theme.
 - Plugin install: `git clone` from an https URL, commit pinned in a lockfile.
 - Plugin discovery: a GitHub repo topic.
 - Sync plugin API: no async runtime.
@@ -70,6 +73,29 @@ specs when done. Use `/opsx:explore` to think a topic through first.
   installers). First Rust release is `1.0.0` via `mise run release major`.
 - hk: `cargo fmt` on pre-commit, clippy with `-D warnings` on pre-push.
 - Agent skills: `rust-best-practices` only. Use `find-docs` for crate docs.
+
+### Proposed, not yet confirmed
+
+Palette design (from review):
+
+- Shape: `background`, `foreground`, `accent` and 16 named ANSI colors
+  required; `surface`, `border`, `muted`, `selection`, `cursor` optional.
+  The core derives missing optional colors, so plugins always get a full
+  palette.
+- `[defaults.palette]` + `[variants.<v>.palette]`, merged per key like any
+  section. `appearance` is required; core warns if the background
+  disagrees.
+- Plugins opt in with `palette = true` in `plugin.toml`; `supports` then
+  means "has a section, or can generate". One `apply` hook reads
+  `ctx.section` or `ctx.palette`.
+- User switch per plugin: `palette = "fallback" | "never"`.
+- JS color helpers: `mix`, `lighten`, `darken`, `alpha`, `luminance`.
+  Generated files are always named `themectl` so `reset` can remove them.
+- Palette import from Windows Terminal or Ghostty files, early, to keep the
+  required palette cheap for theme authors.
+
+Manifest (from review), open question: is the config root shared across
+machines through dotfiles?
 
 ### Roadmap
 
