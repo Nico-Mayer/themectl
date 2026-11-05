@@ -89,10 +89,47 @@ specs when done. Use `/opsx:explore` to think a topic through first.
 - hk: `cargo fmt` on pre-commit, clippy with `-D warnings` on pre-push.
 - Agent skills: `rust-best-practices` only. Use `find-docs` for crate docs.
 
-### Proposed, not yet confirmed
+### Decided: plugin manifest
 
-Manifest (from review), open question: is the config root shared across
-machines through dotfiles?
+- A plugin dir holds `plugin.toml` (`name`, `api`, `description`,
+  optional `version`, `platforms`, `palette`), `index.js` (`apply`, optional
+  `check`, `reset`, `supports`) and optional `theme.schema.json` and
+  `settings.schema.json`.
+- Default `supports`: the theme has the plugin's section, or `palette =
+  true` and the theme has a palette. Plugins without a section export
+  `supports() { return true }`.
+- Names match `^[a-z0-9][a-z0-9-]*$`. Builtin names and core keys
+  (`appearance`, `wallpaper_sources`, `plugins`) are reserved.
+- `api` changes only on breaking changes. No minimum core version; plugins
+  feature-detect new functions. `version` is display only.
+- Config root: `themes/`, `plugins/<name>/`, `schemas/`, `themectl.d.ts`,
+  `themectl.toml`, `plugins.lock`. Theme data and settings stay in separate
+  files.
+- The config root is shared across machines through dotfiles.
+  `plugins.lock` and `themectl.toml` are shared; `plugins/`, `schemas/` and
+  `themectl.d.ts` are not (cloned or regenerated).
+- `plugins.lock` holds `url`, `subdir` and `commit`, or `path` for local
+  plugins. One clone per plugin.
+- `plugin add <url>` shows url, commit, metadata and one trust warning.
+  `plugin add ./dir` adds a local plugin. `plugin add` never edits settings.
+- `plugin update` follows the default branch and refuses if `name` or `api`
+  changed. No `url@tag` for now; it can be added later.
+- `plugin sync` clones the pinned commits on a new machine. `doctor` and
+  `set` report missing pinned plugins and suggest it; no auto-install.
+- A missing local `path` plugin is inactive with one warning, not an error.
+- Enable list: all installed plugins by default; `plugins = [...]` limits
+  it. Plugins inactive on the current platform stay silent.
+- Merge like Go: a missing variant section inherits the default section
+  whole; otherwise each top-level key in the variant wins, and arrays and
+  nested tables are replaced whole.
+- The core writes `schemas/*.schema.json` and `themectl.d.ts` on every run.
+  Themes use a relative `#:schema` path (check that taplo and tombi resolve
+  it).
+- Path expansion lives in the JS API.
+- `plugin check <dir>` validates a plugin and never runs `apply`. No JS
+  test harness for now.
+- Linux wallpaper is a JS plugin with its own name (for example
+  `hyprpaper`); the builtin `wallpaper` stays macOS and Windows.
 
 ### Roadmap
 
