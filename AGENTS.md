@@ -131,6 +131,23 @@ specs when done. Use `/opsx:explore` to think a topic through first.
 - Linux wallpaper is a JS plugin with its own name (for example
   `hyprpaper`); the builtin `wallpaper` stays macOS and Windows.
 
+### Decided: hooks
+
+- Order per plugin, like Go: `supports` false runs `reset` and skips;
+  `check` throwing skips with a warning; `apply` throwing is an error, other
+  plugins still run, exit code 1.
+- Every hook gets one `ctx`: `theme` (family, variant, appearance),
+  `section` (merged, or null), `palette` (always full), `settings` (this
+  plugin's), `wallpaper` (path or null), `platform`. Helpers come from an
+  imported `themectl` module.
+- `supports` returns a bool. Other hooks fail by throwing; return values are
+  ignored. Writes go through the API, so the core knows what changed.
+- One QuickJS runtime per plugin on its own thread; plugins run in parallel
+  and share no state.
+- About 30s timeout per hook: an interrupt handler stops JS; exec and HTTP
+  in the API have their own timeouts.
+- `set --dry-run` later; writes through the API make it cheap.
+
 ### Roadmap
 
 1. [x] Clean branch: Go code, Go skills and old specs removed
