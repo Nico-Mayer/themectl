@@ -148,6 +148,25 @@ specs when done. Use `/opsx:explore` to think a topic through first.
   in the API have their own timeouts.
 - `set --dry-run` later; writes through the API make it cheap.
 
+### Decided: plugin API
+
+- Plugins import from `themectl`: `paths`, `fs`, `edit`, `exec`, `which`,
+  `asset`, `color`, `log`.
+- `paths`: `home`, `config`, `data`, `cache` per OS, and `expand()`.
+- `fs`: `read`, `write`, `remove`, `exists`. `write` creates parent dirs,
+  writes atomically, skips unchanged files and reports what changed.
+- `edit.toml(path, obj)` and `edit.jsonc(path, obj)` keep comments and
+  formatting. Flat object of keys to set; `null` deletes; nested keys as
+  arrays. Open question: a callback form (`doc => ...`) to read before
+  writing may be added later, feature-detected.
+- `exec(cmd, args, { timeout })` returns `{ code, stdout, stderr }`.
+- `asset(src)`: a plugin-dir file or an https URL, cached; returns a local
+  path.
+- `color`: `mix`, `lighten`, `darken`, `alpha`, `luminance`.
+- `log`: `debug`, `info`, `warn`.
+- No sandbox (`exec` makes it pointless; the install trust warning covers
+  it). No template engine. No general `fetch` for now.
+
 ### Roadmap
 
 1. [x] Clean branch: Go code, Go skills and old specs removed
