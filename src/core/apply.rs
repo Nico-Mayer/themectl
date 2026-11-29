@@ -95,7 +95,7 @@ pub fn input(
         },
         palette_never: settings.palette_mode(name) == PaletteMode::Never,
         env: Env {
-            assets: Some(dirs.assets()),
+            assets: dirs.assets(),
             theme_dirs: vec![theme.variant_dir(), theme.family_dir.clone()],
             theme_id: theme.id.clone(),
         },

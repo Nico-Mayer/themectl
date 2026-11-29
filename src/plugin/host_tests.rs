@@ -451,7 +451,7 @@ fn asset_from_theme_folders() {
         &[],
     );
     let env = Env {
-        assets: None,
+        assets: PathBuf::new(),
         theme_dirs: vec![variant, fam.path().to_path_buf()],
         theme_id: "catppuccin/latte".into(),
     };

@@ -36,8 +36,8 @@ pub struct Input {
 /// Folders a target needs while loaded.
 #[derive(Debug, Clone, Default)]
 pub struct Env {
-    /// Download cache for `asset`; `None` uses the default cache folder.
-    pub assets: Option<PathBuf>,
+    /// Download cache for `asset`.
+    pub assets: PathBuf,
     /// Variant folder, then family folder, for `asset(src, { from: "theme" })`.
     pub theme_dirs: Vec<PathBuf>,
     /// `family/variant`, for messages.

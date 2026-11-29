@@ -106,10 +106,7 @@ impl JsHooks {
         let state = Rc::new(State {
             name: name.to_string(),
             dir: dir.to_path_buf(),
-            assets: env
-                .assets
-                .clone()
-                .unwrap_or_else(|| paths.cache.join("themectl").join("assets")),
+            assets: env.assets.clone(),
             theme_dirs: env.theme_dirs.clone(),
             theme_id: env.theme_id.clone(),
             paths,
