@@ -61,3 +61,10 @@ On every command that loads plugins, the core SHALL write `schemas/theme.schema.
 #### Scenario: Unchanged files untouched
 - **WHEN** nothing about the plugins changed since the last run
 - **THEN** the generated files are not rewritten
+
+### Requirement: Published theme schema
+The repository SHALL contain `schemas/theme.schema.json`, published at `https://raw.githubusercontent.com/Nico-Mayer/themectl/main/schemas/theme.schema.json`, describing `appearance`, `wallpaper_sources` and `palette` and allowing any other table as a plugin section. It SHALL equal the theme schema the core generates without plugins.
+
+#### Scenario: Code changes the theme format
+- **WHEN** a core key changes and `schemas/theme.schema.json` is not regenerated
+- **THEN** the test suite fails and names the command that regenerates it

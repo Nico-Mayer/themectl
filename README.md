@@ -49,7 +49,7 @@ top-level key from itself or from `[defaults]`; inside a table, each key of
 the variant wins. Every variant needs an `appearance` and a full palette.
 
 ```toml
-#:schema ../../schemas/theme.schema.json
+#:schema https://raw.githubusercontent.com/Nico-Mayer/themectl/main/schemas/theme.schema.json
 [defaults]
 appearance = "dark"
 
