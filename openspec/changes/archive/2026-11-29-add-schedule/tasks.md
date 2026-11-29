@@ -25,8 +25,11 @@
 ## 4. Docs
 
 - [x] 4.1 README section on the schedule: config example, `schedule install`, the 5-minute delay, manual `set` until the next slot, `auto.log`, the macOS permission prompt, reinstall after moving the binary; verify the example parses with a doc test or CLI test
-- [ ] 4.2 Run `mise run check` and push; verify CI is green on Ubuntu, macOS and Windows
+- [x] 4.2 Run `mise run check` and push; verify CI is green on Ubuntu, macOS and Windows
 
 ## Workflow follow-up
 
 - Code review in a subagent, then archive with `/opsx:archive`.
+- Archived with 3.2 and 3.3 open: run the macOS check on a Mac, and a
+  real theme switch through the Windows task once `[schedule]` is in the
+  real config.

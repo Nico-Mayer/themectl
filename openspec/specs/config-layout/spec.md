@@ -26,7 +26,7 @@ The data folder SHALL be `$XDG_DATA_HOME/themectl` (default `~/.local/share/them
 - **THEN** the data folder is `%LOCALAPPDATA%\themectl`, not the roaming AppData folder
 
 ### Requirement: State file
-The data folder SHALL hold `state.toml` with the current theme id and the current wallpaper path. A missing state file SHALL mean no current theme.
+The data folder SHALL hold `state.toml` with the current theme id, the current wallpaper path and the start time of the last schedule slot `themectl auto` applied. A missing state file SHALL mean no current theme and no applied slot.
 
 #### Scenario: First run
 - **WHEN** `state.toml` does not exist and the user runs `themectl current`
@@ -36,8 +36,12 @@ The data folder SHALL hold `state.toml` with the current theme id and the curren
 - **WHEN** `themectl set catppuccin/latte` finishes
 - **THEN** `state.toml` names `catppuccin/latte` and the chosen wallpaper
 
+#### Scenario: Manual set keeps the slot
+- **WHEN** `themectl set` runs after `auto` applied a slot
+- **THEN** `state.toml` keeps the recorded slot start
+
 ### Requirement: Settings file
-`themectl.toml` SHALL be optional. It MAY hold `plugins = [...]` (the enable list) and one `[<name>]` table per plugin or builtin. Inside such a table, the key `palette` (`"fallback"` or `"never"`) SHALL belong to the core; all other keys are the plugin's settings.
+`themectl.toml` SHALL be optional. It MAY hold `plugins = [...]` (the enable list), `[schedule]`, and one `[<name>]` table per plugin or builtin. Inside such a table, the key `palette` (`"fallback"` or `"never"`) SHALL belong to the core; all other keys are the plugin's settings. `[schedule]` SHALL belong to the core and SHALL NOT reach any plugin.
 
 #### Scenario: No settings file
 - **WHEN** `themectl.toml` does not exist
@@ -50,6 +54,10 @@ The data folder SHALL hold `state.toml` with the current theme id and the curren
 #### Scenario: Unknown plugin in the enable list
 - **WHEN** `plugins = ["ghostty", "nope"]` and no plugin or builtin is named `nope`
 - **THEN** themectl warns that `nope` is not installed and runs the others
+
+#### Scenario: Schedule in the settings schema
+- **WHEN** the core writes `schemas/settings.schema.json`
+- **THEN** it describes `[schedule]` with its `light` and `dark` slots
 
 ### Requirement: Generated files
 On every command that loads plugins, the core SHALL write `schemas/theme.schema.json`, `schemas/settings.schema.json` and `themectl.d.ts` into the config root when their content differs. The theme schema SHALL describe `appearance`, `wallpaper_sources` and `palette` and include each installed plugin's `theme.schema.json` as the schema of its section; the settings schema SHALL do the same with `settings.schema.json`.
