@@ -12,6 +12,9 @@ pub struct State {
     pub theme: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub wallpaper: Option<PathBuf>,
+    /// Start of the last schedule slot `themectl auto` applied.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub slot_start: Option<jiff::Timestamp>,
 }
 
 impl State {
@@ -51,6 +54,7 @@ mod tests {
         let state = State {
             theme: Some("catppuccin/latte".into()),
             wallpaper: Some(dir.path().join("a.png")),
+            slot_start: Some("2026-11-29T18:00:00Z".parse().unwrap()),
         };
         state.save(&path).unwrap();
         assert_eq!(State::load(&path).unwrap(), state);

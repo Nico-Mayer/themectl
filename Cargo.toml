@@ -12,6 +12,7 @@ clap_complete = "4.6.12"
 demand = "2.4.3"
 etcetera = "0.11.0"
 fastrand = "2.5.0"
+jiff = { version = "1.0.3", features = ["serde"] }
 jsonc-parser = { version = "0.34.0", features = ["cst"] }
 rquickjs = { version = "0.15", features = ["loader", "macro"] }
 serde = { version = "1.0.229", features = ["derive"] }

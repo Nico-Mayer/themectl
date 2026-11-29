@@ -1,7 +1,10 @@
 use std::process::ExitCode;
 
 use clap::{ArgAction, CommandFactory, Parser, Subcommand};
-use tracing_subscriber::EnvFilter;
+use tracing_subscriber::fmt::time::FormatTime;
+use tracing_subscriber::layer::SubscriberExt;
+use tracing_subscriber::util::SubscriberInitExt;
+use tracing_subscriber::{EnvFilter, Layer, filter::LevelFilter, fmt};
 
 mod builtin;
 mod cli;
@@ -117,6 +120,11 @@ enum Command {
     /// Work with plugins
     #[command(subcommand)]
     Plugin(cli::plugin::PluginCommand),
+    /// Apply the theme of the current schedule slot; the schedule job runs this
+    Auto,
+    /// Switch between light and dark themes by time of day
+    #[command(subcommand)]
+    Schedule(cli::schedule::ScheduleCommand),
 }
 
 #[derive(Subcommand)]
@@ -127,9 +135,14 @@ enum CacheCommand {
 
 fn main() -> ExitCode {
     let cli = Cli::parse();
-    init_logging(cli.verbose);
+    let auto = matches!(cli.command, Command::Auto);
+    init_logging(cli.verbose, auto);
     match run(cli) {
         Ok(code) => code,
+        Err(err) if auto => {
+            tracing::error!("{err:#}");
+            ExitCode::FAILURE
+        }
         Err(err) => {
             eprintln!("Error: {err:#}");
             ExitCode::FAILURE
@@ -187,20 +200,50 @@ fn run(cli: Cli) -> anyhow::Result<ExitCode> {
         Command::Sync { yes } => cli::install::sync(yes),
         Command::Search { query } => cli::search::search(query),
         Command::Plugin(cmd) => cli::plugin::run(cmd),
+        Command::Auto => cli::schedule::auto(verbose),
+        Command::Schedule(cmd) => cli::schedule::run(cmd),
     }
 }
 
-fn init_logging(verbose: u8) {
+struct LocalTime;
+
+impl FormatTime for LocalTime {
+    fn format_time(&self, w: &mut fmt::format::Writer<'_>) -> std::fmt::Result {
+        write!(
+            w,
+            "{}",
+            jiff::ZonedDateTime::now().strftime("%Y-%m-%d %H:%M:%S")
+        )
+    }
+}
+
+/// Logs to stderr; `auto` also appends to `auto.log`, because nobody sees
+/// its stderr when the schedule job runs it.
+fn init_logging(verbose: u8, auto: bool) {
     let level = match verbose {
         0 => "warn",
         1 => "info",
         _ => "debug",
     };
     let filter = EnvFilter::try_from_env("THEMECTL_LOG").unwrap_or_else(|_| EnvFilter::new(level));
-    tracing_subscriber::fmt()
-        .with_env_filter(filter)
+    let stderr = fmt::layer()
         .with_writer(std::io::stderr)
         .with_target(false)
         .without_time()
+        .with_filter(filter);
+    let file = auto
+        .then(cli::schedule::log_writer)
+        .flatten()
+        .map(|writer| {
+            fmt::layer()
+                .with_writer(writer)
+                .with_ansi(false)
+                .with_target(false)
+                .with_timer(LocalTime)
+                .with_filter(LevelFilter::INFO)
+        });
+    tracing_subscriber::registry()
+        .with(stderr)
+        .with(file)
         .init();
 }

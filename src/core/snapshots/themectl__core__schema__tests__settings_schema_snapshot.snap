@@ -28,6 +28,83 @@ expression: "serde_json::to_string_pretty(&s).unwrap()"
       "type": "array",
       "uniqueItems": true
     },
+    "schedule": {
+      "additionalProperties": false,
+      "description": "Switch between a light and a dark theme by time of day; run `themectl schedule install`",
+      "properties": {
+        "dark": {
+          "additionalProperties": false,
+          "description": "When and what to switch to for dark themes",
+          "properties": {
+            "at": {
+              "description": "Local time as HH:MM",
+              "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+              "type": "string"
+            },
+            "theme": {
+              "description": "A theme id, \"random\" for any dark theme, or a list of ids",
+              "oneOf": [
+                {
+                  "pattern": "^(random|[^/]+/[^/]+)$",
+                  "type": "string"
+                },
+                {
+                  "items": {
+                    "pattern": "^[^/]+/[^/]+$",
+                    "type": "string"
+                  },
+                  "minItems": 1,
+                  "type": "array"
+                }
+              ]
+            }
+          },
+          "required": [
+            "at",
+            "theme"
+          ],
+          "type": "object"
+        },
+        "light": {
+          "additionalProperties": false,
+          "description": "When and what to switch to for light themes",
+          "properties": {
+            "at": {
+              "description": "Local time as HH:MM",
+              "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+              "type": "string"
+            },
+            "theme": {
+              "description": "A theme id, \"random\" for any light theme, or a list of ids",
+              "oneOf": [
+                {
+                  "pattern": "^(random|[^/]+/[^/]+)$",
+                  "type": "string"
+                },
+                {
+                  "items": {
+                    "pattern": "^[^/]+/[^/]+$",
+                    "type": "string"
+                  },
+                  "minItems": 1,
+                  "type": "array"
+                }
+              ]
+            }
+          },
+          "required": [
+            "at",
+            "theme"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "light",
+        "dark"
+      ],
+      "type": "object"
+    },
     "wallpaper": {
       "properties": {
         "palette": {

@@ -85,6 +85,34 @@ pub fn settings_schema(plugins: &[PluginSchemas], builtins: &[&str]) -> Value {
             "type": "array", "items": { "type": "string" }, "uniqueItems": true
         }),
     );
+    let slot = |appearance: &str| {
+        json!({
+            "description": format!("When and what to switch to for {appearance} themes"),
+            "type": "object",
+            "properties": {
+                "at": { "description": "Local time as HH:MM", "type": "string", "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$" },
+                "theme": {
+                    "description": format!("A theme id, \"random\" for any {appearance} theme, or a list of ids"),
+                    "oneOf": [
+                        { "type": "string", "pattern": "^(random|[^/]+/[^/]+)$" },
+                        { "type": "array", "items": { "type": "string", "pattern": "^[^/]+/[^/]+$" }, "minItems": 1 }
+                    ]
+                }
+            },
+            "required": ["at", "theme"],
+            "additionalProperties": false
+        })
+    };
+    props.insert(
+        "schedule".into(),
+        json!({
+            "description": "Switch between a light and a dark theme by time of day; run `themectl schedule install`",
+            "type": "object",
+            "properties": { "light": slot("light"), "dark": slot("dark") },
+            "required": ["light", "dark"],
+            "additionalProperties": false
+        }),
+    );
     let palette_switch = json!({ "enum": ["fallback", "never"], "description": "Build a theme from the palette when the theme has no section" });
     let table = |schema: Option<&Value>| {
         let mut s = schema
@@ -166,6 +194,10 @@ mod tests {
         assert_eq!(
             s["properties"]["ghostty"]["properties"]["palette"]["enum"][1],
             "never"
+        );
+        assert_eq!(
+            s["properties"]["schedule"]["required"],
+            json!(["light", "dark"])
         );
         insta::assert_snapshot!(serde_json::to_string_pretty(&s).unwrap());
     }

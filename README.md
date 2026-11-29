@@ -30,6 +30,9 @@ themectl sync                       # install everything in themectl.lock
 themectl search [words]             # find themes and plugins on GitHub
 themectl plugin list                # builtins and installed plugins; --json
 themectl plugin check <dir>         # check a plugin without running it
+themectl schedule install           # switch light and dark by time of day
+themectl schedule status            # job, slots and the last error
+themectl schedule uninstall         # stop switching
 ```
 
 `-v` shows what each plugin changed. Pickers only open in a terminal;
@@ -40,7 +43,7 @@ in scripts, pass the theme or file.
 | Folder | Holds | Dotfiles |
 | --- | --- | --- |
 | `~/.config/themectl` | your `themes/`, `themectl.toml`, `themectl.lock`, `shared_wallpapers/`, generated `schemas/` and `themectl.d.ts` | yes, but ignore `schemas/` and `themectl.d.ts` |
-| `~/.local/share/themectl` (Windows: `%LOCALAPPDATA%\themectl`) | installed `plugins/` and `themes/`, `state.toml` (current theme and wallpaper) | no |
+| `~/.local/share/themectl` (Windows: `%LOCALAPPDATA%\themectl`) | installed `plugins/` and `themes/`, `state.toml` (current theme and wallpaper), `auto.log` | no |
 
 `THEMECTL_CONFIG_DIR`, `THEMECTL_DATA_DIR` and `THEMECTL_CACHE_DIR` move
 these folders, for example for a portable setup.
@@ -146,6 +149,40 @@ plugins = ["ghostty", "wallpaper", "system-appearance"]   # omit to run all
 config_dir = "~/.config/ghostty"
 palette = "never"          # no theme built from the palette
 ```
+
+## Schedule
+
+themectl can switch to a light theme in the morning and a dark theme in
+the evening. Add `[schedule]` to `themectl.toml`:
+
+```toml
+[schedule]
+light = { at = "07:00", theme = "random" }
+dark = { at = "19:00", theme = ["tokyo-night/storm", "nord/night"] }
+```
+
+`at` is a local time as `HH:MM`. `theme` is a theme id, `random` (any
+theme with the slot's appearance) or a list to pick from. Then run
+`themectl schedule install` once per machine. It registers a job that runs
+`themectl auto` every 5 minutes and at login: launchd on macOS, Task
+Scheduler on Windows, a systemd user timer on Linux.
+
+- The switch happens within 5 minutes of `at`, also after sleep or a
+  restart.
+- A theme you `set` by hand stays until the next slot starts.
+- `auto` prints nothing; switches and errors go to `auto.log` in the data
+  folder. `themectl schedule status` shows the job, both slots and the
+  last error.
+- The job runs the binary that installed it. After you move or upgrade
+  themectl, run `themectl schedule install` again; `status` warns when
+  the binary is missing.
+- The job does not see `THEMECTL_*_DIR` variables from your shell.
+- On Linux, plugins that talk to the desktop (`hyprctl`, `swww`) need
+  your session's variables such as `WAYLAND_DISPLAY` in the systemd user
+  manager. Run `dbus-update-activation-environment --systemd --all` when
+  your session starts, if it does not do that already.
+- On macOS, allow themectl to control System Events when asked, or the
+  appearance cannot switch in the background.
 
 ## Builtins
 
