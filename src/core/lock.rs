@@ -218,6 +218,32 @@ pub fn check_subdir(subdir: &str) -> anyhow::Result<()> {
     Ok(())
 }
 
+/// Blocks until no other themectl changes `themectl.lock` or the clones;
+/// the returned file holds that lock until it is dropped.
+pub fn hold(dirs: &Dirs) -> anyhow::Result<std::fs::File> {
+    std::fs::create_dir_all(&dirs.data)
+        .with_context(|| format!("cannot create {}", dirs.data.display()))?;
+    let path = dirs.data.join("install.lock");
+    let file = std::fs::OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(&path)
+        .with_context(|| format!("cannot open {}", path.display()))?;
+    match file.try_lock() {
+        Ok(()) => {}
+        Err(std::fs::TryLockError::WouldBlock) => {
+            eprintln!("Waiting for another themectl install, uninstall, update or sync to finish.");
+            file.lock()
+                .with_context(|| format!("cannot lock {}", path.display()))?;
+        }
+        Err(std::fs::TryLockError::Error(e)) => {
+            return Err(e).with_context(|| format!("cannot lock {}", path.display()));
+        }
+    }
+    Ok(file)
+}
+
 /// Clone folder of a git entry.
 pub fn clone_dir(dirs: &Dirs, kind: Kind, name: &str) -> PathBuf {
     match kind {
@@ -438,6 +464,20 @@ mod tests {
         let w = s.warnings();
         assert!(w[0].contains("plugin ghostty") && w[0].contains("themectl sync"));
         assert!(!w[1].contains("sync"));
+    }
+
+    #[test]
+    fn hold_excludes_a_second_run() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dirs = Dirs::under(tmp.path());
+        let held = hold(&dirs).unwrap();
+        let other = std::fs::File::open(dirs.data.join("install.lock")).unwrap();
+        assert!(matches!(
+            other.try_lock(),
+            Err(std::fs::TryLockError::WouldBlock)
+        ));
+        drop(held);
+        other.try_lock().unwrap();
     }
 
     #[test]

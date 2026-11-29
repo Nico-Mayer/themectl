@@ -1,3 +1,4 @@
+use std::fs::File;
 use std::path::Path;
 use std::process::ExitCode;
 
@@ -6,13 +7,16 @@ use anyhow::{Context, bail};
 use super::output;
 use crate::core::dirs::Dirs;
 use crate::core::install::{self, Change, PluginInfo, Report, short};
-use crate::core::lock::{Kind, Lock};
+use crate::core::lock::{self, Kind, Lock};
 use crate::core::state::State;
 
-fn load() -> anyhow::Result<(Dirs, Lock)> {
+/// The lock file is read only after `hold` succeeds, so a run that waited
+/// sees the entries of the run before it.
+fn load() -> anyhow::Result<(Dirs, Lock, File)> {
     let dirs = Dirs::detect()?;
+    let held = lock::hold(&dirs)?;
     let lock = Lock::load(&dirs.lock_file())?;
-    Ok((dirs, lock))
+    Ok((dirs, lock, held))
 }
 
 pub fn trust_text(info: &PluginInfo) -> String {
@@ -51,7 +55,7 @@ pub fn install(
     name: Option<&str>,
     yes: bool,
 ) -> anyhow::Result<ExitCode> {
-    let (dirs, mut lock) = load()?;
+    let (dirs, mut lock, _held) = load()?;
     let mut trust = |info: &PluginInfo| -> anyhow::Result<bool> {
         let text = trust_text(info);
         if yes {
@@ -88,7 +92,7 @@ pub fn install(
 }
 
 pub fn uninstall(name: &str, kind: Option<Kind>, yes: bool) -> anyhow::Result<ExitCode> {
-    let (dirs, mut lock) = load()?;
+    let (dirs, mut lock, _held) = load()?;
     let (kind, _) = install::uninstall(&dirs, &mut lock, name, kind, &mut confirm_discard(yes))?;
     println!("Uninstalled {kind} {name}.");
     let current = State::load(&dirs.state_file()).ok().and_then(|s| s.theme);
@@ -117,13 +121,13 @@ fn confirm_discard(yes: bool) -> impl FnMut(&Path) -> bool {
 }
 
 pub fn update(name: Option<&str>, yes: bool) -> anyhow::Result<ExitCode> {
-    let (dirs, mut lock) = load()?;
+    let (dirs, mut lock, _held) = load()?;
     let reports = install::update(&dirs, &mut lock, name, &mut confirm_discard(yes))?;
     Ok(print_reports(&reports, "Nothing is installed from git."))
 }
 
 pub fn sync(yes: bool) -> anyhow::Result<ExitCode> {
-    let (dirs, lock) = load()?;
+    let (dirs, lock, _held) = load()?;
     let reports = install::sync(&dirs, &lock, &mut confirm_discard(yes))?;
     Ok(print_reports(
         &reports,
