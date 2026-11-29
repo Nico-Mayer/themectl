@@ -35,7 +35,7 @@
 ## 7. Docs and migration
 
 - [x] 7.1 Update `README.md` (install, uninstall, update, sync, search, plugin list, `themectl.lock` in dotfiles, `file://` only for one machine) and `docs/plugins.md` (develop with `install ./dir`, publish with the `themectl-plugin` topic); verify every command shown runs in a temp setup
-- [ ] 7.2 Migrate this machine: remove the hand-copied families from `%LOCALAPPDATA%\themectl\themes`, install the 8 Themectl-Themes repos, check `themectl list` shows all 21 variants; verify `themectl doctor` reports no folders without an entry
+- [x] 7.2 Migrate this machine: remove the hand-copied families from `%LOCALAPPDATA%\themectl\themes`, install the 8 Themectl-Themes repos, check `themectl list` shows all 21 variants; verify `themectl doctor` reports no folders without an entry
 
 ## 8. Integration
 
