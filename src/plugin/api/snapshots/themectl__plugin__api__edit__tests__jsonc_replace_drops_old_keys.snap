@@ -1,0 +1,11 @@
+---
+source: src/plugin/api/edit.rs
+expression: out
+---
+{
+  // editor
+  "editor.fontSize": 14,
+  "workbench.colorCustomizations": {
+    "a": 1,
+  },
+}

@@ -1,0 +1,12 @@
+---
+source: src/plugin/api/edit.rs
+expression: out
+---
+# my config
+font = "Iosevka" # keep
+theme = "themectl"
+
+[colors]
+# accents
+primary = "#fff"
+secondary = "#111"

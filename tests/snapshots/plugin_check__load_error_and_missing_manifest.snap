@@ -1,0 +1,7 @@
+---
+source: tests/plugin_check.rs
+expression: out
+---
+Plugin at <dir> has 2 problems:
+  - plugin.toml is missing
+  - index.js does not load: syntax error: invalid property name (index.js:1:25)
