@@ -264,4 +264,5 @@ specs when done. Use `/opsx:explore` to think a topic through first.
 7. [ ] Plugin install, update and discovery
 8. [ ] Schedule: `auto`, `schedule install | uninstall | status`
 9. [ ] Own plugins for the apps in daily use
-10. [ ] Docs, then merge into `main` and release `1.0.0`
+10. [ ] Docs, then merge into `main` and release `1.0.0`; then switch the
+    local mise install from the Go v0.10.1 to the Rust build
