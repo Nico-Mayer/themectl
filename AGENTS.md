@@ -132,8 +132,11 @@ specs when done. Use `/opsx:explore` to think a topic through first.
   whole; otherwise each top-level key in the variant wins, and arrays and
   nested tables are replaced whole.
 - The core writes `schemas/*.schema.json` and `themectl.d.ts` on every run.
-  Themes use a relative `#:schema` path (check that taplo and tombi resolve
-  it).
+  `themectl.toml` uses the local `#:schema schemas/settings.schema.json`.
+- Theme files use the published schema `https://raw.githubusercontent.com/Nico-Mayer/themectl/main/schemas/theme.schema.json`,
+  because themes live in repos, the data folder and on other machines. It
+  covers the core keys only; plugin sections stay open objects. A test keeps
+  `schemas/theme.schema.json` in this repo in sync with the code.
 - Path expansion lives in the JS API.
 - `plugin check <dir>` validates a plugin and never runs `apply`. No JS
   test harness for now.
