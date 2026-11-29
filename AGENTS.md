@@ -332,6 +332,26 @@ specs when done. Use `/opsx:explore` to think a topic through first.
 - `fs.touch` is a small core change here, before the windows-terminal
   plugin needs it.
 
+### Decided: docs (step 10)
+
+- The CLI repo stays at `Nico-Mayer/themectl` for now (not moved into the
+  `themectl` org); the published theme schema URL keeps that path.
+- `README.md` is the user guide: install, quick start, commands, settings,
+  schedule, builtins, plugin list, coming from Go. Theme format, palette,
+  wallpapers and sharing with the `themectl-theme` topic move to
+  `docs/themes.md`. `docs/plugins.md` stays for plugin authors.
+- Install: the `dist` shell and PowerShell installers from the release,
+  `mise use github:Nico-Mayer/themectl`, `cargo install --git`; installing
+  themes and plugins needs `git`.
+- Quick start: install a theme family from the `themectl` org, install a
+  plugin, `set`, optionally `schedule install`.
+- Plugin list: the six `themectl/<name>` repos, marked "not built yet"
+  until they work.
+- Coming from Go: real migration steps (lock file, new settings format,
+  mise links).
+- Fix the stale `themectl-cli` name in the git remote and the `Cargo.toml`
+  `repository`.
+
 ### Roadmap
 
 1. [x] Clean branch: Go code, Go skills and old specs removed
