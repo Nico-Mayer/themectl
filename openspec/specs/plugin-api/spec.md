@@ -60,6 +60,29 @@ During module evaluation, outside a hook, every function in `fs`, `edit`, `exec`
 - **WHEN** `fs.write` targets a path whose parent does not exist
 - **THEN** the parent is created and the file is written
 
+### Requirement: Touch a file
+`fs.touch(path)` SHALL set the modified time of `path` to now without changing its content. On Windows, when `path` is a symlink, it SHALL update the link itself and leave the target alone; on macOS and Linux it MAY follow the link. A missing `path` SHALL be left alone without an error. A touched file SHALL NOT be reported as changed.
+
+#### Scenario: Reload trigger through a symlink on Windows
+- **WHEN** a plugin on Windows touches `settings.json`, a symlink into a dotfiles repo
+- **THEN** the link's modified time is now, the target's modified time and the content stay the same
+
+#### Scenario: Regular file
+- **WHEN** a plugin touches a regular file
+- **THEN** its modified time is now and its content is the same
+
+#### Scenario: Missing file
+- **WHEN** a plugin touches a path that does not exist
+- **THEN** no file is created and the hook continues
+
+#### Scenario: Not a change
+- **WHEN** a plugin only touches a file during `apply`
+- **THEN** the outcome is unchanged, not updated
+
+#### Scenario: Feature detection
+- **WHEN** a plugin checks `typeof fs.touch === "function"`
+- **THEN** it is true, and `themectl.d.ts` declares `touch(path: string): void`
+
 ### Requirement: Safe config edits
 `edit.toml(path, obj)` and `edit.jsonc(path, obj)` SHALL set the given keys in one write and SHALL keep all other keys, comments, formatting and line endings. Plain objects merge into existing tables; `edit.replace(obj)` replaces the whole table; other values replace; `null` deletes. A missing file SHALL be created.
 
