@@ -166,6 +166,8 @@ specs when done. Use `/opsx:explore` to think a topic through first.
 - `log`: `debug`, `info`, `warn`.
 - No sandbox (`exec` makes it pointless; the install trust warning covers
   it). No template engine. No general `fetch` for now.
+- `themectl.d.ts` is written by hand, embedded in the binary, and a test
+  fails when it drifts from the Rust API.
 
 ### Roadmap
 
