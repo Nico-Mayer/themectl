@@ -8,7 +8,10 @@ repository = "https://github.com/Nico-Mayer/themectl-cli"
 [dependencies]
 anyhow = "1.0.105"
 clap = { version = "4.6.10", features = ["derive"] }
+clap_complete = "4.6.12"
+demand = "2.4.3"
 etcetera = "0.11.0"
+fastrand = "2.5.0"
 jsonc-parser = { version = "0.34.0", features = ["cst"] }
 rquickjs = { version = "0.15", features = ["loader", "macro"] }
 serde = { version = "1.0.229", features = ["derive"] }
@@ -21,6 +24,9 @@ tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
 ureq = "3.5.2"
 which = "8.0.6"
+
+[target."cfg(windows)".dependencies]
+windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_System_Registry", "Win32_UI_WindowsAndMessaging"] }
 
 [dev-dependencies]
 assert_cmd = "2.2.2"

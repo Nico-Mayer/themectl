@@ -1,0 +1,46 @@
+---
+source: src/core/schema.rs
+expression: "serde_json::to_string_pretty(&s).unwrap()"
+---
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "properties": {
+    "ghostty": {
+      "properties": {
+        "config": {
+          "type": "string"
+        },
+        "palette": {
+          "description": "Build a theme from the palette when the theme has no section",
+          "enum": [
+            "fallback",
+            "never"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "plugins": {
+      "description": "Plugins and builtins to run; all when unset",
+      "items": {
+        "type": "string"
+      },
+      "type": "array",
+      "uniqueItems": true
+    },
+    "wallpaper": {
+      "properties": {
+        "palette": {
+          "description": "Build a theme from the palette when the theme has no section",
+          "enum": [
+            "fallback",
+            "never"
+          ]
+        }
+      },
+      "type": "object"
+    }
+  },
+  "title": "themectl settings",
+  "type": "object"
+}
