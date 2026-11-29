@@ -34,9 +34,7 @@ pub fn edit_toml(text: &str, changes: &Map<String, Value>) -> anyhow::Result<Str
 fn merge_toml(table: &mut dyn TableLike, changes: &Map<String, Value>) -> anyhow::Result<()> {
     for (key, value) in changes {
         match change(value) {
-            Change::Delete => {
-                table.remove(key);
-            }
+            Change::Delete => delete_toml(table, key),
             Change::Merge(map) => {
                 let is_table = table.get(key).is_some_and(|i| i.is_table_like());
                 if !is_table {
@@ -71,6 +69,41 @@ fn merge_toml(table: &mut dyn TableLike, changes: &Map<String, Value>) -> anyhow
         }
     }
     Ok(())
+}
+
+/// Removes `key` but moves the comment lines above it to the next entry.
+fn delete_toml(table: &mut dyn TableLike, key: &str) {
+    let next = table
+        .iter()
+        .map(|(k, _)| k.to_string())
+        .skip_while(|k| k != key)
+        .nth(1);
+    let comment = table
+        .key(key)
+        .and_then(|k| k.leaf_decor().prefix())
+        .and_then(|p| p.as_str())
+        .filter(|p| p.contains('#'))
+        .map(str::to_owned);
+    if table.remove(key).is_none() {
+        return;
+    }
+    let (Some(comment), Some(next)) = (comment, next) else {
+        return;
+    };
+    if let Some(Item::Table(t)) = table.get_mut(&next) {
+        prepend(t.decor_mut(), &comment);
+    } else if let Some(mut k) = table.key_mut(&next) {
+        prepend(k.leaf_decor_mut(), &comment);
+    }
+}
+
+fn prepend(decor: &mut toml_edit::Decor, comment: &str) {
+    let old = decor
+        .prefix()
+        .and_then(|p| p.as_str())
+        .unwrap_or("")
+        .to_owned();
+    decor.set_prefix(format!("{comment}{old}"));
 }
 
 fn toml_item(value: &Value) -> anyhow::Result<Item> {
@@ -198,6 +231,35 @@ mod tests {
         )
         .unwrap();
         insta::assert_snapshot!(out);
+    }
+
+    #[test]
+    fn toml_delete_keeps_comment_above() {
+        let text = "# my settings
+theme = \"themectl\"
+font = \"Iosevka\"
+";
+        let out = edit_toml(text, &obj(json!({ "theme": null }))).unwrap();
+        assert_eq!(
+            out,
+            "# my settings
+font = \"Iosevka\"
+"
+        );
+        let text = "# header
+theme = \"x\"
+
+[colors]
+a = 1
+";
+        let out = edit_toml(text, &obj(json!({ "theme": null }))).unwrap();
+        assert!(
+            out.starts_with(
+                "# header
+"
+            ),
+            "{out}"
+        );
     }
 
     #[test]
