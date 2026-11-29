@@ -3,6 +3,12 @@ use std::process::ExitCode;
 use std::time::Instant;
 
 use clap::Subcommand;
+use serde::Serialize;
+
+use crate::builtin;
+use crate::core::dirs::Dirs;
+use crate::core::install::short;
+use crate::core::lock::{self, Entry, Kind, Lock};
 
 use crate::plugin::host::JsHooks;
 use crate::plugin::{manifest, target};
@@ -14,12 +20,80 @@ pub enum PluginCommand {
         /// Plugin directory
         dir: PathBuf,
     },
+    /// List builtins and installed plugins
+    List {
+        /// Print JSON
+        #[arg(long)]
+        json: bool,
+    },
 }
 
 pub fn run(cmd: PluginCommand) -> anyhow::Result<ExitCode> {
     match cmd {
         PluginCommand::Check { dir } => Ok(check(&dir)),
+        PluginCommand::List { json } => list(json),
     }
+}
+
+#[derive(Serialize)]
+struct Row {
+    name: String,
+    version: Option<String>,
+    source: String,
+    missing: bool,
+    #[serde(skip)]
+    git: bool,
+}
+
+fn list(json: bool) -> anyhow::Result<ExitCode> {
+    let dirs = Dirs::detect()?;
+    let lock = Lock::load(&dirs.lock_file())?;
+    let mut rows: Vec<Row> = builtin::NAMES
+        .iter()
+        .map(|n| Row {
+            name: n.to_string(),
+            version: None,
+            source: "builtin".into(),
+            missing: false,
+            git: false,
+        })
+        .collect();
+    for (name, entry) in &lock.plugins {
+        let root = lock::root(&dirs, Kind::Plugin, name, entry).ok();
+        let found = root.as_ref().filter(|r| r.join("plugin.toml").is_file());
+        rows.push(Row {
+            name: name.clone(),
+            version: found
+                .and_then(|r| manifest::read(r).ok())
+                .and_then(|m| m.version),
+            source: match entry {
+                Entry::Git { url, commit, .. } => format!("{url} @ {}", short(commit)),
+                Entry::Path { path } => path.clone(),
+            },
+            missing: found.is_none(),
+            git: matches!(entry, Entry::Git { .. }),
+        });
+    }
+    if json {
+        println!("{}", serde_json::to_string_pretty(&rows)?);
+        return Ok(ExitCode::SUCCESS);
+    }
+    let width = rows.iter().map(|r| r.name.len()).max().unwrap_or(0);
+    let mut missing_git = false;
+    for r in &rows {
+        let version = r.version.as_deref().unwrap_or("-");
+        let mark = if r.missing {
+            "  (missing on this machine)"
+        } else {
+            ""
+        };
+        println!("{:<width$}  {version:<8}  {}{mark}", r.name, r.source);
+        missing_git |= r.missing && r.git;
+    }
+    if missing_git {
+        println!("Run `themectl sync` to install the missing plugins.");
+    }
+    Ok(ExitCode::SUCCESS)
 }
 
 fn check(dir: &Path) -> ExitCode {

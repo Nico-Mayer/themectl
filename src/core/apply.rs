@@ -1,6 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use super::dirs::Dirs;
+use super::lock::{self, Entry, Kind, Lock};
 use super::schema::{self, PluginSchemas};
 use super::settings::{PaletteMode, Settings};
 use super::state::State;
@@ -17,33 +18,41 @@ pub struct Targets {
     pub schemas: Vec<PluginSchemas>,
 }
 
-/// Builtins first, then every plugin folder in `<data>/plugins/`, by name.
-pub fn targets(dirs: &Dirs) -> Targets {
+/// Builtins first, then every installed plugin from the lockfile, by name.
+/// Entries without their folder are left out; `lock::status` reports them.
+pub fn targets(dirs: &Dirs, lock: &Lock) -> Targets {
     let mut targets = builtin::targets();
     let mut sources = vec!["builtin".to_string(); targets.len()];
     let mut schemas = Vec::new();
-    let mut plugin_dirs: Vec<PathBuf> = std::fs::read_dir(dirs.plugins())
-        .map(|it| {
-            it.flatten()
-                .map(|e| e.path())
-                .filter(|p| p.join("plugin.toml").is_file())
-                .collect()
-        })
-        .unwrap_or_default();
-    plugin_dirs.sort();
-    for dir in plugin_dirs {
-        let target = host::open(&dir);
-        if targets.iter().any(|t| t.name() == target.name()) {
-            tracing::warn!(
-                "{} is skipped: another plugin is already named \"{}\"",
-                dir.display(),
-                target.name()
-            );
-            continue;
-        }
-        schemas.push(PluginSchemas::read(target.name(), &dir));
-        sources.push(dir.display().to_string());
+    for (name, entry) in &lock.plugins {
+        let root = match lock::root(dirs, Kind::Plugin, name, entry) {
+            Ok(root) if root.join("plugin.toml").is_file() => root,
+            Ok(_) => continue,
+            Err(e) => {
+                targets.push(host::broken(name, format!("{e:#}")));
+                sources.push(String::new());
+                continue;
+            }
+        };
+        let source = match entry {
+            Entry::Git { url, commit, .. } => format!("{url} @ {}", super::install::short(commit)),
+            Entry::Path { path } => path.clone(),
+        };
+        let target = host::open(&root);
+        let target = if target.name() == name {
+            schemas.push(PluginSchemas::read(name, &root));
+            target
+        } else {
+            host::broken(
+                name,
+                format!(
+                    "plugin.toml says \"{}\", but it is installed as \"{name}\"; run `themectl uninstall {name}` and install it again",
+                    target.name()
+                ),
+            )
+        };
         targets.push(target);
+        sources.push(source);
     }
     Targets {
         targets,
@@ -98,6 +107,7 @@ pub fn input(
 pub fn apply(
     dirs: &Dirs,
     settings: &Settings,
+    lock: &Lock,
     theme: &Theme,
     wallpaper: Option<PathBuf>,
 ) -> anyhow::Result<Vec<(String, Outcome)>> {
@@ -106,7 +116,10 @@ pub fn apply(
     }
     let Targets {
         targets, schemas, ..
-    } = targets(dirs);
+    } = targets(dirs, lock);
+    for warning in lock::status(dirs, lock).warnings() {
+        tracing::warn!("{warning}");
+    }
     for warning in unknown_enabled(settings, &targets) {
         tracing::warn!("{warning}");
     }
@@ -133,13 +146,25 @@ mod tests {
     use crate::core::store::Store;
     use crate::core::store::tests::{catppuccin, write_family};
 
-    pub fn install_example(dirs: &Dirs) {
-        let example = Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/example-plugin");
-        let dest = dirs.plugins().join("example-terminal");
-        std::fs::create_dir_all(&dest).unwrap();
-        for file in ["plugin.toml", "index.js"] {
-            std::fs::copy(example.join(file), dest.join(file)).unwrap();
+    fn path_entry(dir: &Path) -> Entry {
+        Entry::Path {
+            path: dir.display().to_string(),
         }
+    }
+
+    pub fn example_lock() -> Lock {
+        let example = Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/example-plugin");
+        let mut lock = Lock::default();
+        lock.plugins
+            .insert("example-terminal".into(), path_entry(&example));
+        lock
+    }
+
+    fn plugin(dir: &Path, name: &str, index: &str) {
+        std::fs::create_dir_all(dir).unwrap();
+        let manifest = format!("name = \"{name}\"\napi = 1\ndescription = \"x\"\npalette = true\n");
+        std::fs::write(dir.join("plugin.toml"), manifest).unwrap();
+        std::fs::write(dir.join("index.js"), index).unwrap();
     }
 
     #[test]
@@ -147,28 +172,23 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         let dirs = Dirs::under(tmp.path());
         write_family(&dirs.own_themes(), "catppuccin", &catppuccin());
-        install_example(&dirs);
+        let lock = example_lock();
         let out_dir = tmp.path().join("terminal");
         let settings = Settings::parse(&format!(
             "plugins = [\"example-terminal\", \"nope\"]\n[example-terminal]\nconfig_dir = {:?}\n",
             out_dir.display().to_string()
         ))
         .unwrap();
-        let theme = Store::new(&dirs).resolve("catppuccin/latte").unwrap();
+        let theme = Store::new(&dirs, &lock)
+            .resolve("catppuccin/latte")
+            .unwrap();
         let wall = tmp.path().join("a.png");
 
-        let found = targets(&dirs);
+        let found = targets(&dirs, &lock);
         assert_eq!(unknown_enabled(&settings, &found.targets).len(), 1);
-        assert_eq!(
-            found.sources.last().unwrap(),
-            &dirs
-                .plugins()
-                .join("example-terminal")
-                .display()
-                .to_string()
-        );
+        assert!(found.sources.last().unwrap().ends_with("example-plugin"));
 
-        let out = apply(&dirs, &settings, &theme, Some(wall.clone())).unwrap();
+        let out = apply(&dirs, &settings, &lock, &theme, Some(wall.clone())).unwrap();
         assert_eq!(out.len(), 1, "{out:?}");
         assert!(
             matches!(&out[0].1, Outcome::Applied { changed } if changed.len() == 2),
@@ -185,27 +205,50 @@ mod tests {
     }
 
     #[test]
-    fn duplicate_plugin_names_run_once() {
+    fn plugins_load_from_the_lock_only() {
         let tmp = tempfile::tempdir().unwrap();
         let dirs = Dirs::under(tmp.path());
-        install_example(&dirs);
-        let copy = dirs.plugins().join("example-terminal-old");
-        std::fs::create_dir_all(&copy).unwrap();
-        for file in ["plugin.toml", "index.js"] {
-            std::fs::copy(
-                dirs.plugins().join("example-terminal").join(file),
-                copy.join(file),
-            )
-            .unwrap();
-        }
-        let found = targets(&dirs);
-        let names: Vec<_> = found
-            .targets
-            .iter()
-            .filter(|t| t.name() == "example-terminal")
-            .collect();
-        assert_eq!(names.len(), 1);
+        plugin(&dirs.plugins().join("orphan"), "orphan", "");
+        plugin(&dirs.plugins().join("mono/sub"), "mono", "");
+        plugin(&tmp.path().join("local"), "renamed", "");
+        let mut lock = Lock::default();
+        lock.plugins.insert(
+            "mono".into(),
+            Entry::Git {
+                url: "https://x/y".into(),
+                subdir: Some("sub".into()),
+                commit: "0123456789abcdef0123456789abcdef01234567".into(),
+            },
+        );
+        lock.plugins
+            .insert("local".into(), path_entry(&tmp.path().join("local")));
+        lock.plugins
+            .insert("gone".into(), path_entry(&tmp.path().join("gone")));
+        let found = targets(&dirs, &lock);
+        let names: Vec<_> = found.targets.iter().map(|t| t.name()).collect();
+        assert!(names.contains(&"mono") && names.contains(&"local"));
+        assert!(!names.contains(&"orphan") && !names.contains(&"gone"));
         assert_eq!(found.schemas.len(), 1);
+
+        let out = target::run_all(
+            &found.targets,
+            &RunOptions {
+                enabled: Some(&["local".to_string()]),
+            },
+            |_| Input {
+                ctx: target::tests::test_ctx(None),
+                palette_never: false,
+                env: Env::default(),
+            },
+        );
+        assert!(
+            matches!(&out[0].1, Outcome::Failed { error } if error.contains("renamed") && error.contains("\"local\"")),
+            "{out:?}"
+        );
+        assert_eq!(
+            lock::status(&dirs, &lock).orphans,
+            [dirs.plugins().join("orphan")]
+        );
     }
 
     #[test]
@@ -213,21 +256,19 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         let dirs = Dirs::under(tmp.path());
         write_family(&dirs.own_themes(), "catppuccin", &catppuccin());
-        let bad = dirs.plugins().join("bad");
-        std::fs::create_dir_all(&bad).unwrap();
-        std::fs::write(
-            bad.join("plugin.toml"),
-            "name = \"bad\"\napi = 1\ndescription = \"x\"\npalette = true\n",
-        )
-        .unwrap();
-        std::fs::write(
-            bad.join("index.js"),
+        let bad = tmp.path().join("bad");
+        plugin(
+            &bad,
+            "bad",
             "export function apply() { throw new Error('boom'); }",
-        )
-        .unwrap();
+        );
+        let mut lock = Lock::default();
+        lock.plugins.insert("bad".into(), path_entry(&bad));
         let settings = Settings::parse("plugins = [\"bad\"]").unwrap();
-        let theme = Store::new(&dirs).resolve("catppuccin/mocha").unwrap();
-        let out = apply(&dirs, &settings, &theme, None).unwrap();
+        let theme = Store::new(&dirs, &lock)
+            .resolve("catppuccin/mocha")
+            .unwrap();
+        let out = apply(&dirs, &settings, &lock, &theme, None).unwrap();
         assert!(matches!(&out[0].1, Outcome::Failed { error } if error == "boom"));
         let state = State::load(&dirs.state_file()).unwrap();
         assert_eq!(state.theme.as_deref(), Some("catppuccin/mocha"));

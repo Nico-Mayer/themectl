@@ -1,0 +1,425 @@
+use super::*;
+use crate::core::git::tests::Remote;
+use crate::core::store::Store;
+use crate::core::store::tests::{catppuccin, write_family};
+
+const PLUGIN: &str = "name = \"ghostty\"\napi = 1\ndescription = \"Ghostty\"\n";
+
+fn setup() -> (tempfile::TempDir, Dirs, Lock) {
+    let tmp = tempfile::tempdir().unwrap();
+    let dirs = Dirs::under(tmp.path());
+    (tmp, dirs, Lock::default())
+}
+
+fn yes(_: &PluginInfo) -> anyhow::Result<bool> {
+    Ok(true)
+}
+
+fn theme_remote() -> Remote {
+    Remote::new(&[("theme.toml", &catppuccin())])
+}
+
+fn err(r: anyhow::Result<Option<Installed>>) -> String {
+    format!("{:#}", r.err().expect("an error"))
+}
+
+#[test]
+fn installs_a_theme() {
+    let (_tmp, dirs, mut lock) = setup();
+    let remote = theme_remote();
+    let url = format!("{}/", remote.url());
+    let done = install(&dirs, &mut lock, &url, None, Some("cat"), &mut yes)
+        .unwrap()
+        .unwrap();
+    assert_eq!((done.kind, done.name.as_str()), (Kind::Theme, "cat"));
+    assert!(done.variants.contains(&"cat/latte".to_string()));
+    assert!(dirs.cloned_themes().join("cat/.git").exists());
+    assert_eq!(Lock::load(&dirs.lock_file()).unwrap(), lock);
+    assert!(Store::new(&dirs, &lock).resolve("cat/mocha").is_ok());
+    assert!(!dirs.data.join(".tmp").read_dir().unwrap().any(|_| true));
+}
+
+#[test]
+fn theme_name_from_url() {
+    assert_eq!(
+        name_from_url("https://github.com/Themectl-Themes/Nord.git"),
+        "nord"
+    );
+    assert_eq!(
+        name_from_url("https://github.com/a/rose-pine/"),
+        "rose-pine"
+    );
+}
+
+#[test]
+fn theme_conflicts() {
+    let (_tmp, dirs, mut lock) = setup();
+    let remote = theme_remote();
+    let url = remote.url();
+    write_family(&dirs.own_themes(), "mine", &catppuccin());
+    assert!(
+        err(install(
+            &dirs,
+            &mut lock,
+            &url,
+            None,
+            Some("mine"),
+            &mut yes
+        ))
+        .contains("--name")
+    );
+
+    std::fs::create_dir_all(dirs.cloned_themes().join("old")).unwrap();
+    let e = err(install(&dirs, &mut lock, &url, None, Some("old"), &mut yes));
+    assert!(e.contains("old") && e.contains("remove it"), "{e}");
+
+    install(&dirs, &mut lock, &url, None, Some("cat"), &mut yes).unwrap();
+    assert!(
+        err(install(&dirs, &mut lock, &url, None, Some("cat"), &mut yes))
+            .contains("themectl update cat")
+    );
+    assert!(err(install(&dirs, &mut lock, &url, None, Some("Bad"), &mut yes)).contains("valid"));
+    assert!(!dirs.data.join(".tmp").read_dir().unwrap().any(|_| true));
+}
+
+#[test]
+fn rejects_bad_sources() {
+    let (_tmp, dirs, mut lock) = setup();
+    for url in ["git@github.com:a/b.git", "http://example.com/x"] {
+        assert!(err(install(&dirs, &mut lock, url, None, None, &mut yes)).contains("https://"));
+    }
+    let empty = Remote::new(&[("README.md", "x")]);
+    let e = err(install(
+        &dirs,
+        &mut lock,
+        &empty.url(),
+        None,
+        None,
+        &mut yes,
+    ));
+    assert!(
+        e.contains("no theme.toml or plugin.toml") && e.contains(&empty.url()),
+        "{e}"
+    );
+    let broken = Remote::new(&[("theme.toml", "[variants.a]\n")]);
+    assert!(
+        err(install(
+            &dirs,
+            &mut lock,
+            &broken.url(),
+            None,
+            Some("b"),
+            &mut yes
+        ))
+        .contains("no usable variant")
+    );
+    let remote = theme_remote();
+    let e = err(install(
+        &dirs,
+        &mut lock,
+        &remote.url(),
+        Some("../.."),
+        None,
+        &mut yes,
+    ));
+    assert!(e.contains("subdir"), "{e}");
+    assert_eq!(lock, Lock::default());
+}
+
+#[test]
+fn plugin_in_subdir_and_theme_subdir_refused() {
+    let (_tmp, dirs, mut lock) = setup();
+    let remote = Remote::new(&[
+        ("ghostty/plugin.toml", PLUGIN),
+        ("ghostty/index.js", ""),
+        ("theme/theme.toml", &catppuccin()),
+    ]);
+    let e = err(install(
+        &dirs,
+        &mut lock,
+        &remote.url(),
+        Some("theme"),
+        None,
+        &mut yes,
+    ));
+    assert!(e.contains("repository root"), "{e}");
+    let done = install(
+        &dirs,
+        &mut lock,
+        &remote.url(),
+        Some("ghostty"),
+        None,
+        &mut yes,
+    )
+    .unwrap()
+    .unwrap();
+    assert_eq!((done.kind, done.name.as_str()), (Kind::Plugin, "ghostty"));
+    let root = lock::root(&dirs, Kind::Plugin, "ghostty", &lock.plugins["ghostty"]).unwrap();
+    assert_eq!(root, dirs.plugins().join("ghostty/ghostty"));
+    assert!(
+        err(install(
+            &dirs,
+            &mut lock,
+            &remote.url(),
+            Some("ghostty"),
+            None,
+            &mut yes
+        ))
+        .contains("themectl update ghostty")
+    );
+}
+
+#[test]
+fn declined_plugin_leaves_nothing() {
+    let (_tmp, dirs, mut lock) = setup();
+    let remote = Remote::new(&[("plugin.toml", PLUGIN), ("index.js", "")]);
+    let mut seen = None;
+    let mut no = |info: &PluginInfo| {
+        seen = Some((info.manifest.name.clone(), info.commit.is_some()));
+        Ok(false)
+    };
+    assert!(
+        install(&dirs, &mut lock, &remote.url(), None, None, &mut no)
+            .unwrap()
+            .is_none()
+    );
+    assert_eq!(seen, Some(("ghostty".into(), true)));
+    assert!(!dirs.plugins().join("ghostty").exists());
+    assert!(!dirs.lock_file().exists());
+}
+
+#[test]
+fn local_plugins() {
+    let (tmp, dirs, mut lock) = setup();
+    let dir = tmp.path().join("my-plugin");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("plugin.toml"), PLUGIN).unwrap();
+    let done = install(
+        &dirs,
+        &mut lock,
+        &dir.display().to_string(),
+        None,
+        None,
+        &mut yes,
+    )
+    .unwrap()
+    .unwrap();
+    assert_eq!(done.name, "ghostty");
+    assert!(matches!(&lock.plugins["ghostty"], Entry::Path { .. }));
+    assert_eq!(
+        lock::root(&dirs, Kind::Plugin, "ghostty", &lock.plugins["ghostty"]).unwrap(),
+        dir
+    );
+
+    let theme = write_family(tmp.path(), "a-theme", &catppuccin());
+    let e = err(install(
+        &dirs,
+        &mut lock,
+        &theme.display().to_string(),
+        None,
+        None,
+        &mut yes,
+    ));
+    assert!(e.contains("is a theme"), "{e}");
+}
+
+#[test]
+fn uninstall_rules() {
+    let (tmp, dirs, mut lock) = setup();
+    let remote = theme_remote();
+    install(
+        &dirs,
+        &mut lock,
+        &remote.url(),
+        None,
+        Some("nord"),
+        &mut yes,
+    )
+    .unwrap();
+    let local = tmp.path().join("nord-plugin");
+    std::fs::create_dir_all(&local).unwrap();
+    std::fs::write(local.join("plugin.toml"), PLUGIN.replace("ghostty", "nord")).unwrap();
+    install(
+        &dirs,
+        &mut lock,
+        &local.display().to_string(),
+        None,
+        None,
+        &mut yes,
+    )
+    .unwrap();
+
+    let e = format!(
+        "{:#}",
+        uninstall(&dirs, &mut lock, "nord", None, &mut never).unwrap_err()
+    );
+    assert!(e.contains("--theme or --plugin"), "{e}");
+    assert!(
+        uninstall(&dirs, &mut lock, "nope", None, &mut never)
+            .unwrap_err()
+            .to_string()
+            .contains("themectl list")
+    );
+
+    uninstall(&dirs, &mut lock, "nord", Some(Kind::Plugin), &mut never).unwrap();
+    assert!(local.join("plugin.toml").exists());
+    uninstall(&dirs, &mut lock, "nord", None, &mut never).unwrap();
+    assert!(!dirs.cloned_themes().join("nord").exists());
+    assert_eq!(Lock::load(&dirs.lock_file()).unwrap(), Lock::default());
+}
+
+fn always(_: &Path) -> bool {
+    true
+}
+
+fn never(_: &Path) -> bool {
+    false
+}
+
+#[test]
+fn update_moves_to_new_commit() {
+    let (_tmp, dirs, mut lock) = setup();
+    let remote = theme_remote();
+    install(&dirs, &mut lock, &remote.url(), None, Some("cat"), &mut yes).unwrap();
+    let r = update(&dirs, &mut lock, None, &mut never).unwrap();
+    assert_eq!(r[0].change, Change::UpToDate);
+
+    let new = remote.commit(&[("README.md", "x")]);
+    let r = update(&dirs, &mut lock, Some("cat"), &mut never).unwrap();
+    assert!(matches!(&r[0].change, Change::Moved { to, .. } if *to == new));
+    assert_eq!(git::head(&dirs.cloned_themes().join("cat")).unwrap(), new);
+    assert!(
+        matches!(&Lock::load(&dirs.lock_file()).unwrap().themes["cat"], Entry::Git { commit, .. } if *commit == new)
+    );
+    assert!(update(&dirs, &mut lock, Some("nope"), &mut never).is_err());
+}
+
+#[test]
+fn update_refuses_breaking_plugins() {
+    let (_tmp, dirs, mut lock) = setup();
+    let remote = Remote::new(&[("plugin.toml", PLUGIN), ("index.js", "")]);
+    install(&dirs, &mut lock, &remote.url(), None, None, &mut yes).unwrap();
+    let pinned = git::head(&dirs.plugins().join("ghostty")).unwrap();
+
+    remote.commit(&[("plugin.toml", &PLUGIN.replace("api = 1", "api = 2"))]);
+    let r = update(&dirs, &mut lock, None, &mut never).unwrap();
+    assert!(
+        matches!(&r[0].change, Change::Failed(m) if m.contains("themectl uninstall ghostty") && m.contains("themectl install")),
+        "{:?}",
+        r[0].change
+    );
+    assert_eq!(git::head(&dirs.plugins().join("ghostty")).unwrap(), pinned);
+
+    remote.commit(&[("plugin.toml", "")]);
+    std::fs::remove_file(remote.dir.path().join("work/plugin.toml")).unwrap();
+    remote.commit(&[]);
+    let r = update(&dirs, &mut lock, None, &mut never).unwrap();
+    assert!(
+        matches!(&r[0].change, Change::Failed(m) if m.contains("no plugin.toml")),
+        "{:?}",
+        r[0].change
+    );
+}
+
+#[test]
+fn update_and_sync_respect_local_changes() {
+    let (_tmp, dirs, mut lock) = setup();
+    let remote = theme_remote();
+    install(&dirs, &mut lock, &remote.url(), None, Some("cat"), &mut yes).unwrap();
+    remote.commit(&[("README.md", "x")]);
+    std::fs::write(dirs.cloned_themes().join("cat/notes.txt"), "mine").unwrap();
+    let r = update(&dirs, &mut lock, None, &mut never).unwrap();
+    assert!(
+        matches!(&r[0].change, Change::Skipped(m) if m.contains("local changes")),
+        "{:?}",
+        r[0].change
+    );
+    let r = update(&dirs, &mut lock, None, &mut always).unwrap();
+    assert!(matches!(r[0].change, Change::Moved { .. }));
+}
+
+#[test]
+fn sync_new_machine_and_moved_lock() {
+    let (_tmp, dirs, mut lock) = setup();
+    let remote = theme_remote();
+    install(&dirs, &mut lock, &remote.url(), None, Some("cat"), &mut yes).unwrap();
+    let pinned = git::head(&dirs.cloned_themes().join("cat")).unwrap();
+    remote.commit(&[("README.md", "x")]);
+
+    let other = tempfile::tempdir().unwrap();
+    let machine = Dirs::under(other.path());
+    let r = sync(&machine, &lock, &mut never).unwrap();
+    assert!(matches!(&r[0].change, Change::Moved { from: None, to } if *to == pinned));
+    assert_eq!(
+        git::head(&machine.cloned_themes().join("cat")).unwrap(),
+        pinned
+    );
+    assert_eq!(
+        sync(&machine, &lock, &mut never).unwrap()[0].change,
+        Change::UpToDate
+    );
+
+    update(&dirs, &mut lock, None, &mut never).unwrap();
+    let r = sync(&machine, &lock, &mut never).unwrap();
+    assert!(matches!(&r[0].change, Change::Moved { from: Some(f), .. } if *f == pinned));
+    assert_ne!(
+        git::head(&machine.cloned_themes().join("cat")).unwrap(),
+        pinned
+    );
+}
+
+#[test]
+fn uninstall_asks_before_discarding_edits() {
+    let (_tmp, dirs, mut lock) = setup();
+    let remote = theme_remote();
+    install(&dirs, &mut lock, &remote.url(), None, Some("cat"), &mut yes).unwrap();
+    std::fs::write(dirs.cloned_themes().join("cat/theme.toml"), "edited").unwrap();
+    let e = format!(
+        "{:#}",
+        uninstall(&dirs, &mut lock, "cat", None, &mut never).unwrap_err()
+    );
+    assert!(e.contains("local changes"), "{e}");
+    assert!(lock.themes.contains_key("cat"));
+    uninstall(&dirs, &mut lock, "cat", None, &mut always).unwrap();
+    assert!(!dirs.cloned_themes().join("cat").exists());
+}
+
+#[test]
+fn update_and_sync_refuse_folders_without_git() {
+    let (tmp, _, _) = setup();
+    let status = std::process::Command::new("git")
+        .args(["init", "--quiet"])
+        .current_dir(tmp.path())
+        .status()
+        .unwrap();
+    assert!(status.success());
+    std::fs::write(tmp.path().join("dotfile"), "mine").unwrap();
+    let dirs = Dirs::under(tmp.path());
+    let hand_copy = dirs.cloned_themes().join("cat");
+    std::fs::create_dir_all(&hand_copy).unwrap();
+    std::fs::write(hand_copy.join("theme.toml"), catppuccin()).unwrap();
+    let mut lock = crate::core::store::tests::locked(&["cat"]);
+
+    let r = update(&dirs, &mut lock, None, &mut always).unwrap();
+    assert!(
+        matches!(&r[0].change, Change::Failed(m) if m.contains("not a git clone")),
+        "{:?}",
+        r[0].change
+    );
+    let r = sync(&dirs, &lock, &mut always).unwrap();
+    assert!(
+        matches!(&r[0].change, Change::Failed(m) if m.contains("not a git clone")),
+        "{:?}",
+        r[0].change
+    );
+    let head = std::process::Command::new("git")
+        .args(["status", "--porcelain"])
+        .current_dir(tmp.path())
+        .output()
+        .unwrap();
+    let status = String::from_utf8_lossy(&head.stdout);
+    assert!(
+        status.contains("dotfile") && !status.contains("HEAD"),
+        "{status}"
+    );
+}

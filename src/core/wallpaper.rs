@@ -4,10 +4,9 @@ use super::dirs::Dirs;
 use super::store::{Appearance, Store, Theme, valid_name};
 
 /// Wallpaper files for `theme`, sorted and without duplicates.
-pub fn candidates(theme: &Theme, dirs: &Dirs) -> Vec<PathBuf> {
+pub fn candidates(theme: &Theme, dirs: &Dirs, store: &Store) -> Vec<PathBuf> {
     let mut out = files(&theme.variant_dir().join("wallpaper"));
     let mut shared = vec![theme.family_dir.join("wallpaper")];
-    let store = Store::new(dirs);
     for source in &theme.wallpaper_sources {
         match source.split_once('/') {
             Some((family, variant)) if valid_name(variant) => {
@@ -103,14 +102,14 @@ mod tests {
         touch(dirs.shared_wallpapers().join("city/dark/e.png"));
         touch(nord.join("polar/wallpaper/f.png"));
 
-        let store = Store::new(&dirs);
+        let store = Store::new(&dirs, &crate::core::store::tests::locked(&["nord"]));
         let mut latte = store.resolve("catppuccin/latte").unwrap();
         latte.wallpaper_sources.push("nord/polar".into());
         latte.wallpaper_sources.push("missing".into());
         latte.wallpaper_sources.push("../../outside".into());
         touch(tmp.path().join("outside/wallpaper/g.png"));
         touch(tmp.path().join("config/outside/h.png"));
-        let found = names(&candidates(&latte, &dirs));
+        let found = names(&candidates(&latte, &dirs, &store));
         for want in ["own.png", "a.png", "c.JPG", "d.jpeg", "f.png"] {
             assert!(
                 found.contains(&want.to_string()),

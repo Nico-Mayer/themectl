@@ -6,6 +6,7 @@ use anyhow::{Context, bail};
 use serde::Serialize;
 
 use super::dirs::Dirs;
+use super::lock::Lock;
 use super::palette::{self, Palette};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -52,31 +53,49 @@ pub struct Family {
 }
 
 pub struct Store {
-    roots: [PathBuf; 2],
+    own: PathBuf,
+    cloned: PathBuf,
+    /// Cloned families with a `[themes.<name>]` lock entry.
+    locked: Vec<String>,
 }
 
 impl Store {
-    pub fn new(dirs: &Dirs) -> Self {
+    pub fn new(dirs: &Dirs, lock: &Lock) -> Self {
         Self {
-            roots: dirs.theme_roots(),
+            own: dirs.own_themes(),
+            cloned: dirs.cloned_themes(),
+            locked: lock.themes.keys().cloned().collect(),
         }
     }
 
-    /// Families from both theme folders; the own folder wins on a clash.
-    /// The folder of family `name`; the own theme folder wins.
-    pub fn family_dir(&self, name: &str) -> Option<PathBuf> {
-        self.roots
-            .iter()
-            .map(|r| r.join(name))
-            .find(|d| valid_name(name) && d.join("theme.toml").is_file())
+    fn own_families(&self) -> Vec<(String, PathBuf)> {
+        family_dirs(&self.own)
     }
 
+    fn cloned_families(&self) -> Vec<(String, PathBuf)> {
+        family_dirs(&self.cloned)
+            .into_iter()
+            .filter(|(name, _)| self.locked.contains(name))
+            .collect()
+    }
+
+    /// The folder of family `name`; the own theme folder wins.
+    pub fn family_dir(&self, name: &str) -> Option<PathBuf> {
+        self.families()
+            .into_iter()
+            .find(|f| f.name == name)
+            .map(|f| f.dir)
+    }
+
+    /// Families from both theme folders; the own folder wins on a clash.
     pub fn families(&self) -> Vec<Family> {
         let mut found: BTreeMap<String, PathBuf> = BTreeMap::new();
-        for root in &self.roots {
-            for (name, dir) in family_dirs(root) {
-                found.entry(name).or_insert(dir);
-            }
+        for (name, dir) in self
+            .own_families()
+            .into_iter()
+            .chain(self.cloned_families())
+        {
+            found.entry(name).or_insert(dir);
         }
         found
             .into_iter()
@@ -86,11 +105,8 @@ impl Store {
 
     /// Family names present in both theme folders.
     pub fn duplicates(&self) -> Vec<String> {
-        let cloned: Vec<String> = family_dirs(&self.roots[1])
-            .into_iter()
-            .map(|(n, _)| n)
-            .collect();
-        family_dirs(&self.roots[0])
+        let cloned: Vec<String> = self.cloned_families().into_iter().map(|(n, _)| n).collect();
+        self.own_families()
             .into_iter()
             .map(|(n, _)| n)
             .filter(|n| cloned.contains(n))
@@ -99,9 +115,8 @@ impl Store {
 
     /// Folders that look like families but break the name rule.
     pub fn invalid_names(&self) -> Vec<PathBuf> {
-        self.roots
-            .iter()
-            .flat_map(|root| read_dir_names(root))
+        read_dir_names(&self.own)
+            .into_iter()
             .filter(|(name, dir)| dir.join("theme.toml").is_file() && !valid_name(name))
             .map(|(_, dir)| dir)
             .collect()
@@ -169,6 +184,30 @@ impl Store {
             bail!("no {kind}themes found; run `themectl list` to see themes");
         }
         Ok(themes.swap_remove(fastrand::usize(..themes.len())))
+    }
+}
+
+/// Variant ids of the family in `dir` that resolve; an error when none does.
+pub fn resolvable_variants(name: &str, dir: &Path) -> anyhow::Result<Vec<String>> {
+    let file = read_family(dir)?;
+    let fam = Family {
+        name: name.to_string(),
+        dir: dir.to_path_buf(),
+    };
+    let mut ok = Vec::new();
+    let mut first_error = None;
+    for (variant, spec) in &file.variants {
+        match resolve(&fam, variant, &file.defaults, spec) {
+            Ok(t) => ok.push(t.id),
+            Err(e) => {
+                first_error.get_or_insert(e);
+            }
+        }
+    }
+    match (ok.is_empty(), first_error) {
+        (true, Some(e)) => Err(e.context(format!("theme {name} has no usable variant"))),
+        (true, None) => bail!("theme {name} has no variants"),
+        _ => Ok(ok),
     }
 }
 
@@ -337,7 +376,7 @@ pub mod tests {
         let tmp = tempfile::tempdir().unwrap();
         let dirs = Dirs::under(tmp.path());
         write_family(&dirs.own_themes(), "catppuccin", &catppuccin());
-        let store = Store::new(&dirs);
+        let store = Store::new(&dirs, &Lock::default());
         (tmp, dirs, store)
     }
 
@@ -378,16 +417,21 @@ pub mod tests {
             "x",
             &format!("[defaults.palette]\n{PALETTE}\n[variants.a]\n"),
         );
-        let err = Store::new(&dirs).resolve("x/a").unwrap_err().to_string();
+        let err = Store::new(&dirs, &Lock::default())
+            .resolve("x/a")
+            .unwrap_err()
+            .to_string();
         assert!(err.contains("x/a") && err.contains("appearance"), "{err}");
     }
 
     #[test]
     fn own_family_wins_and_duplicates_reported() {
-        let (_tmp, dirs, store) = setup();
+        let (_tmp, dirs, _) = setup();
         let body = catppuccin().replace("\"Latte\"", "\"Cloned\"");
         write_family(&dirs.cloned_themes(), "catppuccin", &body);
         write_family(&dirs.cloned_themes(), "nord", &body);
+        write_family(&dirs.cloned_themes(), "unlocked", &body);
+        let store = Store::new(&dirs, &locked(&["catppuccin", "nord"]));
         assert_eq!(
             store.resolve("catppuccin/latte").unwrap().sections["zed"]["theme"],
             "Latte"
@@ -397,6 +441,23 @@ pub mod tests {
             "Cloned"
         );
         assert_eq!(store.duplicates(), ["catppuccin"]);
+        assert!(store.resolve("unlocked/latte").is_err());
+        assert!(store.family_dir("unlocked").is_none());
+    }
+
+    pub fn locked(names: &[&str]) -> Lock {
+        let mut lock = Lock::default();
+        for name in names {
+            lock.themes.insert(
+                name.to_string(),
+                crate::core::lock::Entry::Git {
+                    url: "https://example.com/x".into(),
+                    subdir: None,
+                    commit: "0123456789abcdef0123456789abcdef01234567".into(),
+                },
+            );
+        }
+        lock
     }
 
     #[test]
@@ -446,7 +507,7 @@ pub mod tests {
     #[test]
     fn random_nothing_matches() {
         let tmp = tempfile::tempdir().unwrap();
-        let store = Store::new(&Dirs::under(tmp.path()));
+        let store = Store::new(&Dirs::under(tmp.path()), &Lock::default());
         let err = store
             .random(Some(Appearance::Light), None)
             .unwrap_err()
@@ -460,7 +521,12 @@ pub mod tests {
         let dirs = Dirs::under(tmp.path());
         let body = catppuccin().replace("[variants.mocha]", "[variants.\"../../x\"]");
         write_family(&dirs.own_themes(), "evil", &body);
-        let err = format!("{:#}", Store::new(&dirs).resolve("evil/latte").unwrap_err());
+        let err = format!(
+            "{:#}",
+            Store::new(&dirs, &Lock::default())
+                .resolve("evil/latte")
+                .unwrap_err()
+        );
         assert!(err.contains("../../x"), "{err}");
     }
 

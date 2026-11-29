@@ -1,0 +1,186 @@
+use std::path::Path;
+use std::process::ExitCode;
+
+use anyhow::{Context, bail};
+
+use super::output;
+use crate::core::dirs::Dirs;
+use crate::core::install::{self, Change, PluginInfo, Report, short};
+use crate::core::lock::{Kind, Lock};
+use crate::core::state::State;
+
+fn load() -> anyhow::Result<(Dirs, Lock)> {
+    let dirs = Dirs::detect()?;
+    let lock = Lock::load(&dirs.lock_file())?;
+    Ok((dirs, lock))
+}
+
+pub fn trust_text(info: &PluginInfo) -> String {
+    let m = &info.manifest;
+    let version = m
+        .version
+        .as_deref()
+        .map(|v| format!(" {v}"))
+        .unwrap_or_default();
+    let commit = info
+        .commit
+        .as_deref()
+        .map(|c| format!(" ({})", short(c)))
+        .unwrap_or_default();
+    let platforms: Vec<_> = m.platforms.iter().map(|p| p.to_string()).collect();
+    format!(
+        "Plugin {}{version}\n  {}\n  from {}{commit}\n  platforms: {}\nPlugins run code with your user's rights. Only install plugins you trust.",
+        m.name,
+        m.description,
+        info.source,
+        platforms.join(", ")
+    )
+}
+
+fn ask(title: &str, description: &str) -> anyhow::Result<bool> {
+    match demand::Confirm::new(title).description(description).run() {
+        Ok(answer) => Ok(answer),
+        Err(e) if e.kind() == std::io::ErrorKind::Interrupted => Ok(false),
+        Err(e) => Err(e).context("confirmation failed"),
+    }
+}
+
+pub fn install(
+    source: &str,
+    subdir: Option<&str>,
+    name: Option<&str>,
+    yes: bool,
+) -> anyhow::Result<ExitCode> {
+    let (dirs, mut lock) = load()?;
+    let mut trust = |info: &PluginInfo| -> anyhow::Result<bool> {
+        let text = trust_text(info);
+        if yes {
+            println!("{text}");
+            return Ok(true);
+        }
+        if !output::interactive() {
+            bail!(
+                "installing plugin {} needs your confirmation; rerun with --yes",
+                info.manifest.name
+            );
+        }
+        ask(&format!("Install plugin {}?", info.manifest.name), &text)
+    };
+    let Some(done) = install::install(&dirs, &mut lock, source, subdir, name, &mut trust)? else {
+        println!("Nothing was installed.");
+        return Ok(ExitCode::SUCCESS);
+    };
+    let at = done
+        .commit
+        .as_deref()
+        .map(|c| format!(" ({})", short(c)))
+        .unwrap_or_default();
+    match done.kind {
+        Kind::Theme => {
+            println!("Installed theme {}{at}.", done.name);
+            if let Some(first) = done.variants.first() {
+                println!("Apply it with `themectl set {first}`.");
+            }
+        }
+        Kind::Plugin => println!("Installed plugin {}{at}.", done.name),
+    }
+    Ok(ExitCode::SUCCESS)
+}
+
+pub fn uninstall(name: &str, kind: Option<Kind>, yes: bool) -> anyhow::Result<ExitCode> {
+    let (dirs, mut lock) = load()?;
+    let (kind, _) = install::uninstall(&dirs, &mut lock, name, kind, &mut confirm_discard(yes))?;
+    println!("Uninstalled {kind} {name}.");
+    let current = State::load(&dirs.state_file()).ok().and_then(|s| s.theme);
+    if kind == Kind::Theme
+        && current
+            .as_deref()
+            .is_some_and(|id| id.split('/').next() == Some(name))
+    {
+        tracing::warn!(
+            "the current theme {} was part of {name}; run `themectl set` to choose another",
+            current.unwrap_or_default()
+        );
+    }
+    Ok(ExitCode::SUCCESS)
+}
+
+fn confirm_discard(yes: bool) -> impl FnMut(&Path) -> bool {
+    move |dir: &Path| {
+        yes || (output::interactive()
+            && ask(
+                &format!("Discard local changes in {}?", dir.display()),
+                "Your edits in this folder will be lost.",
+            )
+            .unwrap_or(false))
+    }
+}
+
+pub fn update(name: Option<&str>, yes: bool) -> anyhow::Result<ExitCode> {
+    let (dirs, mut lock) = load()?;
+    let reports = install::update(&dirs, &mut lock, name, &mut confirm_discard(yes))?;
+    Ok(print_reports(&reports, "Nothing is installed from git."))
+}
+
+pub fn sync(yes: bool) -> anyhow::Result<ExitCode> {
+    let (dirs, lock) = load()?;
+    let reports = install::sync(&dirs, &lock, &mut confirm_discard(yes))?;
+    Ok(print_reports(
+        &reports,
+        "Nothing to sync: themectl.lock has no git entries.",
+    ))
+}
+
+fn print_reports(reports: &[Report], empty: &str) -> ExitCode {
+    if reports.is_empty() {
+        println!("{empty}");
+        return ExitCode::SUCCESS;
+    }
+    let labels: Vec<String> = reports
+        .iter()
+        .map(|r| format!("{} {}", r.kind, r.name))
+        .collect();
+    let width = labels.iter().map(String::len).max().unwrap_or(0);
+    let mut failed = false;
+    for (label, r) in labels.iter().zip(reports) {
+        let status = match &r.change {
+            Change::UpToDate => "up to date".to_string(),
+            Change::Moved {
+                from: Some(from),
+                to,
+            } => format!("{} -> {}", short(from), short(to)),
+            Change::Moved { from: None, to } => format!("installed at {}", short(to)),
+            Change::Skipped(why) => format!("skipped: {why}"),
+            Change::Failed(why) => {
+                failed = true;
+                format!("failed: {why}")
+            }
+        };
+        println!("{label:<width$}  {status}");
+    }
+    if failed {
+        ExitCode::FAILURE
+    } else {
+        ExitCode::SUCCESS
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::plugin::manifest;
+
+    #[test]
+    fn trust_prompt_text() {
+        let m = manifest::parse(
+            "name = \"ghostty\"\napi = 1\ndescription = \"Ghostty terminal\"\nversion = \"1.0.0\"\nplatforms = [\"macos\", \"linux\"]\n",
+        )
+        .unwrap();
+        let info = PluginInfo {
+            source: "https://github.com/x/ghostty".into(),
+            commit: Some("3f2a9c1b3f2a9c1b".into()),
+            manifest: m,
+        };
+        insta::assert_snapshot!(trust_text(&info));
+    }
+}
