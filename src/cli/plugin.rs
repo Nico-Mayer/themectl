@@ -59,7 +59,7 @@ fn problems(dir: &Path) -> (Option<String>, Vec<String>) {
         let abs = std::path::absolute(dir).unwrap_or_else(|_| dir.to_path_buf());
         let deadline = Instant::now() + target::HOOK_TIMEOUT;
         let plugin_name = name.clone().unwrap_or_else(|| "plugin".into());
-        match JsHooks::load(&abs, &plugin_name, deadline) {
+        match JsHooks::load(&abs, &plugin_name, &Default::default(), deadline) {
             Ok(hooks) => problems.extend(hooks.export_problems()),
             Err(e) => problems.push(format!("index.js does not load: {e:#}")),
         }

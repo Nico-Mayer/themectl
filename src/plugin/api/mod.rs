@@ -21,6 +21,9 @@ pub const MODULE_SOURCE: &str = include_str!("themectl.js");
 pub struct State {
     pub name: String,
     pub dir: PathBuf,
+    pub assets: PathBuf,
+    pub theme_dirs: Vec<PathBuf>,
+    pub theme_id: String,
     pub paths: paths::Paths,
     pub in_hook: Cell<bool>,
     pub deadline: Cell<Instant>,
@@ -168,10 +171,17 @@ pub fn install<'js>(cx: &Ctx<'js>, state: Rc<State>) -> rquickjs::Result<()> {
         anyhow::Ok(exec::which(&name).map(|p| p.to_string_lossy().into_owned()))
     });
 
-    func!("asset", |cx, s, src: String| {
+    func!("asset", |cx, s, src: String, from_theme: bool| {
         s.guard("asset")?;
-        let cache = s.paths.cache.join("themectl").join("assets");
-        let path = asset::asset(&src, &s.dir, &cache, s.remaining())?;
+        let base = if from_theme {
+            asset::Base::Theme {
+                dirs: &s.theme_dirs,
+                id: &s.theme_id,
+            }
+        } else {
+            asset::Base::Plugin(&s.dir)
+        };
+        let path = asset::asset(&src, base, &s.assets, s.remaining())?;
         Ok(path.to_string_lossy().into_owned())
     });
 

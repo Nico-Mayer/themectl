@@ -31,8 +31,8 @@ export function which(name) {
   return n.which(String(name)) ?? null;
 }
 
-export function asset(src) {
-  return n.asset(String(src));
+export function asset(src, options = {}) {
+  return n.asset(String(src), options.from === "theme");
 }
 
 export const color = Object.freeze({

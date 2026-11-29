@@ -9,7 +9,7 @@ use rquickjs::{CatchResultExt, CaughtError, Context, Ctx, Error, Module, Object,
 
 use super::api::{self, State};
 use super::manifest::{self, Manifest, Platform};
-use super::target::{self, CheckError, Hooks, Target};
+use super::target::{self, CheckError, Env, Hooks, Target};
 
 const MODULE_NAME: &str = "themectl";
 const EXPORTS_KEY: &str = "__themectl_plugin";
@@ -46,10 +46,11 @@ impl Target for JsPlugin {
     fn palette(&self) -> bool {
         self.manifest.palette
     }
-    fn load(&self, deadline: Instant) -> anyhow::Result<Box<dyn Hooks>> {
+    fn load(&self, env: &Env, deadline: Instant) -> anyhow::Result<Box<dyn Hooks>> {
         Ok(Box::new(JsHooks::load(
             &self.dir,
             &self.manifest.name,
+            env,
             deadline,
         )?))
     }
@@ -70,7 +71,7 @@ impl Target for Broken {
     fn palette(&self) -> bool {
         false
     }
-    fn load(&self, _: Instant) -> anyhow::Result<Box<dyn Hooks>> {
+    fn load(&self, _: &Env, _: Instant) -> anyhow::Result<Box<dyn Hooks>> {
         Err(anyhow!("{}", self.error))
     }
 }
@@ -90,13 +91,20 @@ pub struct JsHooks {
 }
 
 impl JsHooks {
-    pub fn load(dir: &Path, name: &str, deadline: Instant) -> anyhow::Result<Self> {
+    pub fn load(dir: &Path, name: &str, env: &Env, deadline: Instant) -> anyhow::Result<Self> {
         // Imports are checked against this root; `absolute` keeps `..` on Unix.
         let dir = &normalize(dir);
+        let paths = api::paths::Paths::detect()?;
         let state = Rc::new(State {
             name: name.to_string(),
             dir: dir.to_path_buf(),
-            paths: api::paths::Paths::detect()?,
+            assets: env
+                .assets
+                .clone()
+                .unwrap_or_else(|| paths.cache.join("themectl").join("assets")),
+            theme_dirs: env.theme_dirs.clone(),
+            theme_id: env.theme_id.clone(),
+            paths,
             in_hook: Cell::new(false),
             deadline: Cell::new(deadline),
             tracker: RefCell::new(Default::default()),
@@ -209,8 +217,9 @@ impl JsHooks {
         result
     }
 
-    fn changed(&self) -> Vec<PathBuf> {
-        self.state.tracker.borrow_mut().finish()
+    fn changed(&self) -> Vec<String> {
+        let files = self.state.tracker.borrow_mut().finish();
+        files.iter().map(|p| p.display().to_string()).collect()
     }
 }
 
@@ -265,7 +274,7 @@ impl Hooks for JsHooks {
         }
     }
 
-    fn apply(&mut self, ctx: &target::Ctx, deadline: Instant) -> anyhow::Result<Vec<PathBuf>> {
+    fn apply(&mut self, ctx: &target::Ctx, deadline: Instant) -> anyhow::Result<Vec<String>> {
         self.changed();
         let result = self.call("apply", ctx, deadline, |_| Ok(()));
         let changed = self.changed();

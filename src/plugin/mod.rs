@@ -1,7 +1,3 @@
-// The core change calls `run_all` from `set`; until then only tests and
-// `plugin check` use parts of this module.
-#![allow(dead_code)]
-
 pub mod api;
 pub mod host;
 pub mod manifest;
