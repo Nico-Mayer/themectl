@@ -107,12 +107,14 @@ specs when done. Use `/opsx:explore` to think a topic through first.
   `palette` key is the core's fallback switch.
 - `api` changes only on breaking changes. No minimum core version; plugins
   feature-detect new functions. `version` is display only.
-- Config root: `themes/`, `plugins/<name>/`, `schemas/`, `themectl.d.ts`,
-  `themectl.toml`, `themectl.lock`. Theme data and settings stay in separate
-  files.
-- The config root is shared across machines through dotfiles.
-  `themectl.lock` and `themectl.toml` are shared; `plugins/`, `schemas/` and
-  `themectl.d.ts` are not (cloned or regenerated).
+- Config root (shared through dotfiles): own `themes/`, `themectl.toml`,
+  `themectl.lock`, plus generated `schemas/` and `themectl.d.ts` (ignore
+  those two in dotfiles). Theme data and settings stay in separate files.
+- Data folder (per machine, never in dotfiles): cloned `themes/` and
+  `plugins/` from `themectl.lock`, and the state file. Linux and macOS:
+  `$XDG_DATA_HOME/themectl` (`~/.local/share/themectl`). Windows:
+  `%LOCALAPPDATA%\themectl`, because etcetera's Windows data dir equals the
+  config dir (`%APPDATA%`).
 - `themectl.lock` holds plugins and theme families: `url`, `subdir` and
   `commit`, or `path` for local plugins. One clone per entry. Themes
   written by hand sit in `themes/` and are not in the lock.
