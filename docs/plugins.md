@@ -4,6 +4,8 @@ themectl itself supports no apps. Every app is a plugin: a small JavaScript
 module that themectl runs when you apply a theme.
 
 A complete example is in [`example-plugin/`](example-plugin/).
+Themes give a plugin its section; see [themes.md](themes.md) for the theme
+format.
 
 ## Layout
 

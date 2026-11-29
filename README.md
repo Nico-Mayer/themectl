@@ -4,7 +4,36 @@ Apply one theme across your tools with one command. A theme is a
 `family/variant` such as `catppuccin/latte`; themectl hands it to every
 enabled plugin and builtin in one parallel pass.
 
-This branch is a rewrite in Rust. The Go version is on `main`.
+## Install
+
+macOS and Linux:
+
+```sh
+curl --proto '=https' --tlsv1.2 -LsSf https://github.com/Nico-Mayer/themectl/releases/latest/download/themectl-installer.sh | sh
+```
+
+Windows (PowerShell):
+
+```powershell
+irm https://github.com/Nico-Mayer/themectl/releases/latest/download/themectl-installer.ps1 | iex
+```
+
+With [mise](https://mise.jdx.dev): `mise use -g github:Nico-Mayer/themectl`.
+From source: `cargo install --git https://github.com/Nico-Mayer/themectl`.
+
+Installing themes and plugins needs `git`.
+
+## Quick start
+
+```sh
+themectl install https://github.com/themectl/catppuccin   # a theme family
+themectl install https://github.com/themectl/ghostty      # a plugin for your app
+themectl list                                             # see the themes
+themectl set catppuccin/mocha                             # apply one
+themectl schedule install                                 # optional: light by day, dark at night
+```
+
+The schedule needs a `[schedule]` table first; see [Schedule](#schedule).
 
 ## Usage
 
@@ -48,7 +77,7 @@ in scripts, pass the theme or file.
 `THEMECTL_CONFIG_DIR`, `THEMECTL_DATA_DIR` and `THEMECTL_CACHE_DIR` move
 these folders, for example for a portable setup.
 
-## Installing
+## Installing themes and plugins
 
 `themectl install <url>` takes an `https://` git url. A repository with
 `theme.toml` at its root is a theme family, one with `plugin.toml` a
@@ -67,75 +96,8 @@ the machine that has that path.
 
 To find themes and plugins, `themectl search` lists GitHub repositories
 with the topic `themectl-theme` or `themectl-plugin`. Set `GITHUB_TOKEN` if
-GitHub limits your searches.
-
-## Themes
-
-Each family is a folder in `themes/` with a `theme.toml`: `[defaults]`
-plus one `[variants.<name>]` table per variant. A variant takes each
-top-level key from itself or from `[defaults]`; inside a table, each key of
-the variant wins. Every variant needs an `appearance` and a full palette.
-
-```toml
-#:schema https://raw.githubusercontent.com/Nico-Mayer/themectl/main/schemas/theme.schema.json
-[defaults]
-appearance = "dark"
-
-[defaults.palette]
-background = "#1e1e2e"
-foreground = "#cdd6f4"
-accent = "#cba6f7"
-black = "#45475a"
-red = "#f38ba8"
-green = "#a6e3a1"
-yellow = "#f9e2af"
-blue = "#89b4fa"
-magenta = "#f5c2e7"
-cyan = "#94e2d5"
-white = "#bac2de"
-bright_black = "#585b70"
-bright_red = "#f38ba8"
-bright_green = "#a6e3a1"
-bright_yellow = "#f9e2af"
-bright_blue = "#89b4fa"
-bright_magenta = "#f5c2e7"
-bright_cyan = "#94e2d5"
-bright_white = "#a6adc8"
-
-[defaults.ghostty]          # a section for the ghostty plugin
-theme = "Catppuccin Mocha"
-
-[variants.mocha]            # empty: inherits everything
-
-[variants.latte]
-appearance = "light"
-
-[variants.latte.palette]    # only these colors change
-background = "#eff1f5"
-foreground = "#4c4f69"
-```
-
-`surface`, `border`, `muted`, `comment`, `selection`, `cursor` and
-`accent_foreground` are optional; themectl derives them when missing. A
-plugin without a section in the theme can still build its theme from the
-palette. Set `palette = "never"` in its settings to turn that off.
-
-Files next to `theme.toml` or in a variant folder (`latte/nvim.lua`) are
-available to plugins.
-
-## Wallpapers
-
-themectl picks a random wallpaper on `set`, never the current one, from:
-
-- the variant's `wallpaper/` folder, for example `catppuccin/latte/wallpaper/`;
-- the family's `wallpaper/` folder;
-- each `wallpaper_sources` entry: a theme id like `nord/polar`, or a folder
-  name in `shared_wallpapers/`.
-
-In the family folder and in sources, images in `light/` or `dark/` are
-only used for variants with that appearance; images at the top level fit
-every variant. `.jpg`, `.jpeg` and `.png` work everywhere, `.heic` on
-macOS only.
+GitHub limits your searches. To write your own theme family, see
+[docs/themes.md](docs/themes.md).
 
 ## Settings
 
@@ -149,6 +111,9 @@ plugins = ["ghostty", "wallpaper", "system-appearance"]   # omit to run all
 config_dir = "~/.config/ghostty"
 palette = "never"          # no theme built from the palette
 ```
+
+A plugin without a section in the theme builds its theme from the
+palette; `palette = "never"` turns that off for one plugin.
 
 ## Schedule
 
@@ -193,16 +158,40 @@ plugin for this. On macOS the first run asks whether themectl may control
 System Events; allow it in System Settings > Privacy & Security >
 Automation.
 
-## Coming from the Go version
-
-- Add a `[palette]` to every theme family.
-- App sections such as `[defaults.zed]` need a matching plugin.
-- Family folder names must use lowercase letters, digits, dots,
-  underscores and dashes; rename others.
-- The current theme now lives in the data folder, so set it once per
-  machine.
-
 ## Plugins
 
-App support comes from plugins. See [docs/plugins.md](docs/plugins.md) to
-write one, and check it with `themectl plugin check ./my-plugin`.
+themectl itself supports no apps; every app is a plugin. These live in the
+[`themectl`](https://github.com/themectl) organization:
+
+| Plugin | Platforms | Status |
+| --- | --- | --- |
+| [ghostty](https://github.com/themectl/ghostty) | macOS, Linux | not built yet |
+| [helix](https://github.com/themectl/helix) | all | not built yet |
+| [zed](https://github.com/themectl/zed) | all | not built yet |
+| [windows-terminal](https://github.com/themectl/windows-terminal) | Windows | not built yet |
+| [yazi](https://github.com/themectl/yazi) | all | not built yet |
+| [eza](https://github.com/themectl/eza) | all | not built yet |
+
+They never edit your own config files: each writes its own `themectl` file,
+and you point your config at it once. To write a plugin, see
+[docs/plugins.md](docs/plugins.md).
+
+## Coming from the Go version
+
+1. Install themectl as above; it replaces the Go binary.
+2. In `themectl.toml`, rename `integrations = [...]` to
+   `plugins = [...]`, drop the per-app path settings, and change the
+   schema line to `#:schema schemas/settings.schema.json`.
+3. Add a `[palette]` to every theme family, and rename family folders that
+   use other characters than lowercase letters, digits, dots, underscores
+   and dashes. Your own families in `themes/` keep working.
+4. Push shared families to git repositories and install them with
+   `themectl install <url>`; this writes `themectl.lock`.
+5. Keep `themectl.toml`, `themectl.lock` and `shared_wallpapers/` in your
+   dotfiles on every OS; ignore `schemas/` and `themectl.d.ts`.
+6. Delete the old `current/` folder; themectl no longer uses it.
+7. On each machine, run `themectl sync`, then `themectl set` once: the
+   current theme now lives in the data folder.
+
+App sections such as `[defaults.zed]` work again once the matching plugin
+is installed.
