@@ -1,12 +1,14 @@
 use std::io::Read;
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
+use std::sync::{Arc, Mutex, mpsc};
 use std::time::{Duration, Instant};
 
 use anyhow::{Context, bail};
 use serde::Serialize;
 
 pub const DEFAULT_TIMEOUT: Duration = Duration::from_secs(10);
+const PIPE_GRACE: Duration = Duration::from_millis(200);
 
 #[derive(Debug, Serialize)]
 pub struct Output {
@@ -52,11 +54,19 @@ fn run(
         .with_context(|| format!("cannot run \"{cmd}\""))?;
 
     let read = |mut pipe: Box<dyn Read + Send>| {
+        let buf = Arc::new(Mutex::new(Vec::new()));
+        let (done, finished) = mpsc::channel::<()>();
+        let sink = buf.clone();
         std::thread::spawn(move || {
-            let mut buf = Vec::new();
-            let _ = pipe.read_to_end(&mut buf);
-            String::from_utf8_lossy(&buf).into_owned()
-        })
+            let mut chunk = [0u8; 8192];
+            while let Ok(n @ 1..) = pipe.read(&mut chunk) {
+                sink.lock()
+                    .expect("pipe buffer")
+                    .extend_from_slice(&chunk[..n]);
+            }
+            let _ = done.send(());
+        });
+        (buf, finished)
     };
     let stdout = read(Box::new(child.stdout.take().expect("piped")));
     let stderr = read(Box::new(child.stderr.take().expect("piped")));
@@ -77,10 +87,17 @@ fn run(
         std::thread::sleep(Duration::from_millis(10));
     };
 
+    // A background child (`waybar &`) can keep the pipes open forever, so
+    // take what has arrived instead of waiting for them to close.
+    let collect = |(buf, finished): (Arc<Mutex<Vec<u8>>>, mpsc::Receiver<()>)| {
+        let wait = PIPE_GRACE.min(stop.saturating_duration_since(Instant::now()));
+        let _ = finished.recv_timeout(wait);
+        String::from_utf8_lossy(&buf.lock().expect("pipe buffer")).into_owned()
+    };
     Ok(Output {
         code: status.code().unwrap_or(-1),
-        stdout: stdout.join().unwrap_or_default(),
-        stderr: stderr.join().unwrap_or_default(),
+        stdout: collect(stdout),
+        stderr: collect(stderr),
     })
 }
 
@@ -131,6 +148,26 @@ mod tests {
         let deadline = start + Duration::from_millis(500);
         let err = exec(cmd, &args, Some(Duration::from_secs(600)), deadline).unwrap_err();
         assert!(err.to_string().contains("did not finish"));
+        assert!(start.elapsed() < Duration::from_secs(5));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn background_child_does_not_block() {
+        let start = Instant::now();
+        let script = "echo started; sleep 30 &";
+        let out = exec("sh", &["-c".into(), script.into()], None, far()).unwrap();
+        assert_eq!(out.stdout.trim(), "started");
+        assert!(start.elapsed() < Duration::from_secs(5));
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn background_child_does_not_block() {
+        let start = Instant::now();
+        let script = "echo started & start /b powershell -NoProfile -Command Start-Sleep 30";
+        let out = exec("cmd", &["/c".into(), script.into()], None, far()).unwrap();
+        assert_eq!(out.stdout.trim(), "started");
         assert!(start.elapsed() < Duration::from_secs(5));
     }
 
