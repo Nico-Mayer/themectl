@@ -258,7 +258,7 @@ specs when done. Use `/opsx:explore` to think a topic through first.
 2. [x] Tooling: Rust toolchain, mise tasks, CI, release flow
 3. [x] hk Rust steps, prompt crate (`demand`)
 4. [x] Plugin contract: manifest, hooks, API surface, `themectl.d.ts`
-5. [ ] Core: theme parsing and variant resolution, store, settings, CLI,
+5. [x] Core: theme parsing and variant resolution, store, settings, CLI,
    builtins `system-appearance` and `wallpaper` (macOS, Windows)
 6. [x] Plugin host and API
 7. [ ] Plugin install, update and discovery
