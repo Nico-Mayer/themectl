@@ -196,6 +196,29 @@ specs when done. Use `/opsx:explore` to think a topic through first.
 - Later: sunrise and sunset from a configured location; live OS appearance
   follow (needs a watcher).
 
+### Decided: core
+
+- Theme files for plugins: `asset(src, { from: "theme" })` resolves a
+  relative path from a theme section against the variant folder first,
+  then the family folder, like Go. Plain `asset(src)` stays plugin-relative.
+
+### Proposed core defaults, not yet confirmed
+
+1. Theme format as in Go; the core knows only `appearance`,
+   `wallpaper_sources` and `palette`, other tables belong to plugins and are
+   checked against their `theme.schema.json`.
+2. The core derives missing optional palette colors; palette import from
+   Windows Terminal and Ghostty is a command.
+3. Theme `install`, `uninstall` and `update` from git, pinned in the same
+   lockfile as plugins.
+4. The current theme lives in the per-machine state file, not in the config
+   root.
+5. Wallpaper candidates and random pick as in Go; the core picks.
+6. `themectl.toml`: `plugins = [...]`, `[<plugin>]` tables, `[schedule]`;
+   the core writes the combined schemas.
+7. CLI: `list`, `set` (`random --light/--dark`), `current`, `wallpaper`,
+   `install`/`uninstall`/`update`, `refresh`, `doctor`, `cache clear`.
+
 ### Roadmap
 
 1. [x] Clean branch: Go code, Go skills and old specs removed
