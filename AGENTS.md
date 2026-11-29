@@ -366,5 +366,5 @@ specs when done. Use `/opsx:explore` to think a topic through first.
 9. [x] Own plugins: `fs.touch` core change, then create the six plugin
    repos from the template with their decisions in `AGENTS.md`; building
    them happens in those repos
-10. [ ] Docs, then merge into `main` and release `1.0.0`; then switch the
+10. [x] Docs, then merge into `main` and release `1.0.0`; then switch the
     local mise install from the Go v0.10.1 to the Rust build
