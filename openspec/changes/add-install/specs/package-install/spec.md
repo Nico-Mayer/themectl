@@ -45,11 +45,18 @@ themectl SHALL run git in a clone folder only when that folder contains `.git`, 
 - **THEN** the command fails and says git is required
 
 ### Requirement: Install from git
-`themectl install <url>` SHALL accept `https://` urls, and `file://` urls that only work on the machine that has the path. It SHALL fetch the default branch into a temporary folder in the data folder and look in the repository root or, for plugins, `--subdir`. A `theme.toml` SHALL make it a theme, a `plugin.toml` a plugin; both or neither SHALL be an error. A theme SHALL have at least one variant that resolves. It SHALL pin the fetched commit, move the folder to `<data>/themes/<name>` or `<data>/plugins/<name>`, and write the lock entry. It SHALL NOT edit `themectl.toml`. Leftover temporary folders SHALL be removed when an install starts.
+`themectl install <url>` SHALL fetch the default branch into a temporary folder in the data folder, decide the kind from `theme.toml` (theme) or `plugin.toml` (plugin), pin the fetched commit, move the folder to `<data>/themes/<name>` or `<data>/plugins/<name>`, and write the lock entry. Both files or neither SHALL be an error. It SHALL NOT edit `themectl.toml`.
 
 #### Scenario: Theme installed
 - **WHEN** the user runs `themectl install https://github.com/Themectl-Themes/nord`
 - **THEN** `<data>/themes/nord` holds the clone, `nord/dark` resolves, and the output names the theme and short commit and suggests `themectl set nord/<variant>`
+
+#### Scenario: Not a theme or plugin
+- **WHEN** the repository has neither file at the chosen folder
+- **THEN** nothing is installed and the message names the url and folder
+
+### Requirement: Install checks
+Install SHALL accept `https://` urls and `file://` urls, which only work on the machine that has the path. `--subdir` SHALL only be allowed for plugins. A theme SHALL have at least one variant that resolves. An existing folder at the target SHALL be refused, never overwritten. Leftover temporary folders SHALL be removed when an install starts.
 
 #### Scenario: Plugin in a subfolder
 - **WHEN** the user runs `themectl install <url> --subdir ghostty` and `ghostty/plugin.toml` exists in the repo
@@ -58,10 +65,6 @@ themectl SHALL run git in a clone folder only when that folder contains `.git`, 
 #### Scenario: Subdir for a theme
 - **WHEN** `--subdir` points at a folder with `theme.toml`
 - **THEN** nothing is installed and the message says themes must be at the repository root
-
-#### Scenario: Not a theme or plugin
-- **WHEN** the repository has neither file at the chosen folder
-- **THEN** nothing is installed and the message names the url and folder
 
 #### Scenario: Unsupported URL
 - **WHEN** the url starts with `git@` or `http://`
@@ -94,11 +97,14 @@ Before installing a plugin, from git or a local folder, themectl SHALL show its 
 - **THEN** it fails without installing and suggests `--yes`
 
 ### Requirement: Local plugins
-`themectl install <dir>` SHALL accept an existing folder with a valid `plugin.toml`, write a `path` entry under the manifest name and copy nothing; changes in the folder apply on the next run. A local folder with `theme.toml` SHALL be refused with a hint to put own themes in the config root's `themes/`. A `path` entry whose folder is missing SHALL make that plugin inactive with one warning naming the plugin and path. When the manifest name no longer matches the lock key, the plugin SHALL be reported as failed with both names.
+`themectl install <dir>` SHALL accept an existing folder with a valid `plugin.toml`, write a `path` entry under the manifest name and copy nothing; changes in the folder apply on the next run. A local folder with `theme.toml` SHALL be refused with a hint to put own themes in the config root's `themes/`.
 
 #### Scenario: Plugin development
 - **WHEN** the user runs `themectl install ./my-plugin` and then edits `index.js`
 - **THEN** the next `themectl set` runs the edited code
+
+### Requirement: Local plugin problems
+A `path` entry whose folder is missing SHALL make that plugin inactive with one warning naming the plugin and path. When the manifest name no longer matches the lock key, the plugin SHALL be reported as failed with both names.
 
 #### Scenario: Missing local folder
 - **WHEN** the lockfile has a `path` entry that does not exist on this machine
@@ -120,19 +126,22 @@ Before installing a plugin, from git or a local folder, themectl SHALL show its 
 - **THEN** nothing changes and the message suggests `themectl plugin list` or `themectl list`
 
 ### Requirement: Update
-`themectl update [name]` SHALL fetch the default branch of every git entry, or the named one, and move it to the new commit, printing the old and new short commit or "up to date" per entry. It SHALL refuse a plugin update whose new commit has no `plugin.toml` or a changed `name` or `api`, and name the commands to reinstall it. A clone with local changes SHALL only be updated after confirmation that names it and says local changes are discarded; without a terminal it SHALL be skipped unless `--yes` is given.
+`themectl update [name]` SHALL fetch the default branch of every git entry, or the named one, and move it to the new commit, printing the old and new short commit or "up to date" per entry. A clone with local changes SHALL only be updated after confirmation that names it and says local changes are discarded; without a terminal it SHALL be skipped unless `--yes` is given.
 
 #### Scenario: New commit
 - **WHEN** the theme repo has a new commit
 - **THEN** the clone and lock entry move to it and the output shows both short commits
 
-#### Scenario: API changed
-- **WHEN** the plugin's new commit declares `api = 2`
-- **THEN** that plugin stays on its commit and the message shows `themectl uninstall <name>` and `themectl install <url>`
-
 #### Scenario: Local changes
 - **WHEN** a cloned theme has edited files and the update runs without a terminal or `--yes`
 - **THEN** it is skipped and the message names the folder
+
+### Requirement: Plugin update safety
+Update SHALL refuse a plugin whose new commit has no `plugin.toml` or a changed `name` or `api`, keep it on its commit, and name the commands to reinstall it.
+
+#### Scenario: API changed
+- **WHEN** the plugin's new commit declares `api = 2`
+- **THEN** that plugin stays on its commit and the message shows `themectl uninstall <name>` and `themectl install <url>`
 
 ### Requirement: Sync
 `themectl sync` SHALL bring every git entry to its pinned commit: fetch missing entries and check out the pinned commit in existing clones. Clones with local changes SHALL follow the same confirmation or `--yes` rule as `update`. It SHALL NOT delete folders without a lock entry and SHALL skip `path` entries.
