@@ -42,7 +42,7 @@ fn real_path(path: &Path) -> anyhow::Result<PathBuf> {
     }
 }
 
-fn temp_path(real: &Path) -> PathBuf {
+pub fn temp_path(real: &Path) -> PathBuf {
     static COUNTER: AtomicU32 = AtomicU32::new(0);
     let n = COUNTER.fetch_add(1, Ordering::Relaxed);
     let name = real
