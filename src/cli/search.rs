@@ -122,7 +122,7 @@ mod tests {
     use super::*;
 
     const THEMES: &str = r#"{"total_count":2,"items":[
-        {"full_name":"Themectl-Themes/nord","description":"Nord","html_url":"https://github.com/Themectl-Themes/nord","stargazers_count":3,"topics":["themectl-theme"]},
+        {"full_name":"themectl/nord","description":"Nord","html_url":"https://github.com/themectl/nord","stargazers_count":3,"topics":["themectl-theme"]},
         {"full_name":"x/both","description":null,"html_url":"https://github.com/x/both","stargazers_count":9}
     ]}"#;
     const PLUGINS: &str = r#"{"total_count":1,"items":[

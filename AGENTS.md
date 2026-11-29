@@ -287,6 +287,19 @@ specs when done. Use `/opsx:explore` to think a topic through first.
 - Step 7: `install`, `uninstall`, `update`, `sync`, `search`, `plugin list`
   (all share `themectl.lock`). Step 8: `auto`, `schedule ...`.
 
+### Decided: own plugins (step 9)
+
+- First set: `ghostty`, `helix`, `zed`, `windows-terminal`, `yazi`, `eza`.
+  Dropped from Go: `rio`, `vscode`, `nvim`, and the `delta.gitconfig`
+  files in theme folders.
+- One repo per plugin in the GitHub org `themectl` (renamed from
+  `Themectl-Themes`), next to the theme family repos: `themectl/ghostty`,
+  `themectl/helix`, ... with the topic `themectl-plugin`. Plain app names
+  are fine: themes are named after their repo, plugins after
+  `plugin.toml`, and no theme family is named like an app.
+- The org rename moves the theme repos; update their urls in
+  `themectl.lock` (dotfiles), the theme READMEs and this repo.
+
 ### Roadmap
 
 1. [x] Clean branch: Go code, Go skills and old specs removed
