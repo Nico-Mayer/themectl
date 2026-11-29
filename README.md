@@ -22,6 +22,13 @@ themectl wallpaper list [theme]     # list a theme's wallpapers
 themectl doctor                     # folders, settings and plugin status; --json
 themectl cache clear                # delete downloaded assets
 themectl completions <shell>        # bash, zsh, fish, powershell, elvish
+themectl install <url>              # install a theme or plugin from git
+themectl install ./my-plugin        # use a local plugin folder
+themectl uninstall <name>           # remove it; --theme or --plugin if both exist
+themectl update [name]              # move installs to their newest commit
+themectl sync                       # install everything in themectl.lock
+themectl search [words]             # find themes and plugins on GitHub
+themectl plugin list                # builtins and installed plugins; --json
 themectl plugin check <dir>         # check a plugin without running it
 ```
 
@@ -32,14 +39,32 @@ in scripts, pass the theme or file.
 
 | Folder | Holds | Dotfiles |
 | --- | --- | --- |
-| `~/.config/themectl` | your `themes/`, `themectl.toml`, `shared_wallpapers/`, generated `schemas/` and `themectl.d.ts` | yes, but ignore `schemas/` and `themectl.d.ts` |
-| `~/.local/share/themectl` (Windows: `%LOCALAPPDATA%\themectl`) | `plugins/`, cloned `themes/`, `state.toml` (current theme and wallpaper) | no |
+| `~/.config/themectl` | your `themes/`, `themectl.toml`, `themectl.lock`, `shared_wallpapers/`, generated `schemas/` and `themectl.d.ts` | yes, but ignore `schemas/` and `themectl.d.ts` |
+| `~/.local/share/themectl` (Windows: `%LOCALAPPDATA%\themectl`) | installed `plugins/` and `themes/`, `state.toml` (current theme and wallpaper) | no |
 
 `THEMECTL_CONFIG_DIR`, `THEMECTL_DATA_DIR` and `THEMECTL_CACHE_DIR` move
 these folders, for example for a portable setup.
 
-Until `themectl sync` exists, copy plugin folders into the data folder's
-`plugins/` by hand.
+## Installing
+
+`themectl install <url>` takes an `https://` git url. A repository with
+`theme.toml` at its root is a theme family, one with `plugin.toml` a
+plugin; `--subdir` picks a plugin folder inside a larger repository.
+Themes are named after the repository (`--name` to choose another),
+plugins after their `plugin.toml`. Before a plugin is installed, themectl
+shows what it is and asks, because plugins run code with your rights; in
+scripts, pass `--yes`.
+
+Every install is pinned to a commit in `themectl.lock`. Keep that file in
+your dotfiles: on a new machine, `themectl sync` installs exactly the same
+commits, and `themectl update` moves everything to the newest commit.
+Folders in the data folder without an entry in `themectl.lock` are not
+loaded; `themectl doctor` lists them. `file://` urls work too, but only on
+the machine that has that path.
+
+To find themes and plugins, `themectl search` lists GitHub repositories
+with the topic `themectl-theme` or `themectl-plugin`. Set `GITHUB_TOKEN` if
+GitHub limits your searches.
 
 ## Themes
 

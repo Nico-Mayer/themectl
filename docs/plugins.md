@@ -18,9 +18,17 @@ my-plugin/
 `index.js` can import `themectl` and other files inside the plugin
 directory. Nothing else can be imported.
 
-themectl loads every plugin folder in `plugins/` of its data folder
-(`~/.local/share/themectl`, on Windows `%LOCALAPPDATA%\themectl`). Until
-`themectl sync` exists, copy your plugin folder there to use it.
+While you work on a plugin, install its folder directly:
+
+```sh
+themectl install ./my-plugin
+```
+
+themectl remembers the path in `themectl.lock` and copies nothing, so every
+`themectl set` runs your latest code. To share a plugin, push it to a git
+repository and add the GitHub topic `themectl-plugin` so `themectl search`
+finds it. Others install it with `themectl install <url>`; a plugin in a
+subfolder of a larger repository uses `--subdir`.
 
 ## `plugin.toml`
 
