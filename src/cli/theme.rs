@@ -294,6 +294,7 @@ fn pick(title: &str, labels: &[String]) -> anyhow::Result<Option<usize>> {
         .collect();
     match demand::Select::new(title)
         .filterable(true)
+        .filtering(true)
         .options(options)
         .run()
     {
