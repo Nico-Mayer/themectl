@@ -39,4 +39,4 @@
 
 ## 8. Integration
 
-- [ ] 8.1 Run `mise run check` locally and on the CI matrix; verify all three jobs pass on the PR
+- [x] 8.1 Run `mise run check` locally and on the CI matrix; verify all three jobs pass on the PR
