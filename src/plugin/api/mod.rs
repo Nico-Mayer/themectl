@@ -158,7 +158,9 @@ pub fn install<'js>(cx: &Ctx<'js>, state: Rc<State>) -> rquickjs::Result<()> {
                    timeout_ms: f64| {
         s.guard("exec")?;
         let args: Vec<String> = serde_json::from_str(&args)?;
-        let timeout = (timeout_ms >= 0.0).then(|| Duration::from_secs_f64(timeout_ms / 1000.0));
+        let timeout = (timeout_ms >= 0.0)
+            .then(|| Duration::try_from_secs_f64(timeout_ms / 1000.0).ok())
+            .flatten();
         let out = exec::exec(&cmd, &args, timeout, s.deadline.get())?;
         Ok(serde_json::to_string(&out)?)
     });
