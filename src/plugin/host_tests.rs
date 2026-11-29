@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use super::*;
 use crate::plugin::target::tests::test_ctx;
-use crate::plugin::target::{Input, Outcome, RunOptions, SkipReason, run_all};
+use crate::plugin::target::{Env, Input, Outcome, RunOptions, SkipReason, run_all};
 
 fn plugin(name: &str, index: &str, extra: &[(&str, &str)]) -> tempfile::TempDir {
     let dir = tempfile::tempdir().unwrap();
@@ -24,7 +24,12 @@ fn soon() -> Instant {
 }
 
 fn load(dir: &Path) -> anyhow::Result<JsHooks> {
-    JsHooks::load(&std::path::absolute(dir).unwrap(), "test", soon())
+    JsHooks::load(
+        &std::path::absolute(dir).unwrap(),
+        "test",
+        &Env::default(),
+        soon(),
+    )
 }
 
 fn ctx_with(settings: serde_json::Value) -> target::Ctx {
@@ -38,6 +43,7 @@ fn run_one(dirs: &[&Path]) -> Vec<(String, Outcome)> {
     run_all(&targets, &RunOptions::default(), |_| Input {
         ctx: test_ctx(Some(serde_json::json!({}))),
         palette_never: false,
+        env: Env::default(),
     })
 }
 
@@ -62,7 +68,7 @@ fn plugin_path_with_dot_dot_loads() {
     let root = std::path::absolute(dir.path()).unwrap();
     let detour = root.join("sub").join("..");
     std::fs::create_dir(root.join("sub")).unwrap();
-    let mut hooks = JsHooks::load(&detour, "a", soon()).unwrap();
+    let mut hooks = JsHooks::load(&detour, "a", &Env::default(), soon()).unwrap();
     assert_eq!(hooks.supports(&test_ctx(None), soon()).unwrap(), Some(true));
 }
 
@@ -163,9 +169,14 @@ fn apply_reports_changed_files() {
 fn endless_loop_at_load_times_out() {
     let dir = plugin("a", "while (true) {} export function apply() {}", &[]);
     let deadline = Instant::now() + Duration::from_millis(300);
-    let err = JsHooks::load(&std::path::absolute(dir.path()).unwrap(), "a", deadline)
-        .err()
-        .unwrap();
+    let err = JsHooks::load(
+        &std::path::absolute(dir.path()).unwrap(),
+        "a",
+        &Env::default(),
+        deadline,
+    )
+    .err()
+    .unwrap();
     assert!(err.is::<TimedOut>(), "{err}");
 }
 
@@ -270,7 +281,7 @@ fn log_carries_plugin_name() {
     );
     tracing::subscriber::with_default(subscriber, || {
         let path = std::path::absolute(dir.path()).unwrap();
-        let mut hooks = JsHooks::load(&path, "ghostty", soon()).unwrap();
+        let mut hooks = JsHooks::load(&path, "ghostty", &Env::default(), soon()).unwrap();
         hooks.apply(&test_ctx(None), soon()).unwrap();
     });
     let out = String::from_utf8(buf.0.lock().unwrap().clone()).unwrap();
@@ -355,6 +366,7 @@ fn example_plugin_end_to_end() {
         run_all(&targets, &RunOptions::default(), |_| Input {
             ctx: ctx.clone(),
             palette_never: false,
+            env: Env::default(),
         })
     };
 
@@ -390,4 +402,34 @@ fn infinite_exec_timeout_does_not_crash() {
         .unwrap()
         .apply(&test_ctx(None), soon())
         .unwrap();
+}
+
+#[test]
+fn asset_from_theme_folders() {
+    let fam = tempfile::tempdir().unwrap();
+    let variant = fam.path().join("latte");
+    std::fs::create_dir_all(&variant).unwrap();
+    std::fs::write(variant.join("nvim.lua"), "v").unwrap();
+    std::fs::write(fam.path().join("eza.yml"), "f").unwrap();
+    let dir = plugin(
+        "a",
+        "import { asset, fs } from 'themectl';
+         export function supports() {
+           const v = fs.read(asset('nvim.lua', { from: 'theme' }));
+           const f = fs.read(asset('eza.yml', { from: 'theme' }));
+           let missing = false;
+           try { asset('x.toml', { from: 'theme' }); } catch (e) { missing = String(e).includes('x.toml') && String(e).includes('catppuccin/latte'); }
+           return v === 'v' && f === 'f' && missing;
+         }
+         export function apply() {}",
+        &[],
+    );
+    let env = Env {
+        assets: None,
+        theme_dirs: vec![variant, fam.path().to_path_buf()],
+        theme_id: "catppuccin/latte".into(),
+    };
+    let path = std::path::absolute(dir.path()).unwrap();
+    let mut hooks = JsHooks::load(&path, "a", &env, soon()).unwrap();
+    assert_eq!(hooks.supports(&test_ctx(None), soon()).unwrap(), Some(true));
 }

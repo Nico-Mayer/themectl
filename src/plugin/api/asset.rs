@@ -4,11 +4,21 @@ use std::time::Duration;
 use anyhow::{Context, bail};
 use sha2::{Digest, Sha256};
 
-/// Resolves `src` to a local file: a path inside `plugin_dir`, or an
+/// Where a relative `src` is looked up.
+pub enum Base<'a> {
+    Plugin(&'a Path),
+    /// Variant folder first, then family folder, of theme `id`.
+    Theme {
+        dirs: &'a [PathBuf],
+        id: &'a str,
+    },
+}
+
+/// Resolves `src` to a local file: a relative path inside `base`, or an
 /// `https://` URL downloaded once into `cache_dir`.
 pub fn asset(
     src: &str,
-    plugin_dir: &Path,
+    base: Base,
     cache_dir: &Path,
     timeout: Duration,
 ) -> anyhow::Result<PathBuf> {
@@ -16,15 +26,22 @@ pub fn asset(
         return download_cached(src, cache_dir, timeout);
     }
     if src.contains("://") {
-        bail!("asset \"{src}\" must be a path inside the plugin or an https:// URL");
+        bail!("asset \"{src}\" must be a relative path or an https:// URL");
     }
-    relative(src, plugin_dir)
+    let (dirs, place) = match base {
+        Base::Plugin(dir) => (vec![dir.to_path_buf()], "the plugin directory".to_string()),
+        Base::Theme { dirs, id } => (dirs.to_vec(), format!("theme {id}")),
+    };
+    stays_inside(src, &place)?;
+    dirs.iter()
+        .map(|d| d.join(src))
+        .find(|p| p.is_file())
+        .with_context(|| format!("asset \"{src}\" not found in {place}"))
 }
 
-fn relative(src: &str, plugin_dir: &Path) -> anyhow::Result<PathBuf> {
-    let rel = Path::new(src);
+fn stays_inside(src: &str, place: &str) -> anyhow::Result<()> {
     let mut depth = 0i32;
-    for part in rel.components() {
+    for part in Path::new(src).components() {
         match part {
             Component::Normal(_) => depth += 1,
             Component::CurDir => {}
@@ -32,14 +49,10 @@ fn relative(src: &str, plugin_dir: &Path) -> anyhow::Result<PathBuf> {
             Component::RootDir | Component::Prefix(_) => depth = -1,
         }
         if depth < 0 {
-            bail!("asset \"{src}\" is outside the plugin directory");
+            bail!("asset \"{src}\" is outside {place}");
         }
     }
-    let path = plugin_dir.join(rel);
-    if !path.is_file() {
-        bail!("asset \"{src}\" not found in the plugin directory");
-    }
-    Ok(path)
+    Ok(())
 }
 
 pub fn download_cached(url: &str, cache_dir: &Path, timeout: Duration) -> anyhow::Result<PathBuf> {
@@ -155,10 +168,82 @@ mod tests {
         assert_eq!(std::fs::read_dir(cache.path()).unwrap().count(), 0);
     }
 
+    fn plugin(dir: &Path) -> Base<'_> {
+        Base::Plugin(dir)
+    }
+
     #[test]
     fn only_https_urls() {
         let dir = tempfile::tempdir().unwrap();
-        assert!(asset("http://example.com/x.png", dir.path(), dir.path(), T).is_err());
+        assert!(
+            asset(
+                "http://example.com/x.png",
+                plugin(dir.path()),
+                dir.path(),
+                T
+            )
+            .is_err()
+        );
+    }
+
+    #[test]
+    fn theme_files_variant_first() {
+        let fam = tempfile::tempdir().unwrap();
+        let variant = fam.path().join("latte");
+        std::fs::create_dir_all(&variant).unwrap();
+        std::fs::write(fam.path().join("nvim.lua"), "family").unwrap();
+        std::fs::write(fam.path().join("eza.yml"), "family").unwrap();
+        std::fs::write(variant.join("nvim.lua"), "variant").unwrap();
+        let dirs = [variant.clone(), fam.path().to_path_buf()];
+        let found = asset(
+            "nvim.lua",
+            Base::Theme {
+                dirs: &dirs,
+                id: "catppuccin/latte",
+            },
+            fam.path(),
+            T,
+        )
+        .unwrap();
+        assert_eq!(found, variant.join("nvim.lua"));
+        let found = asset(
+            "eza.yml",
+            Base::Theme {
+                dirs: &dirs,
+                id: "catppuccin/latte",
+            },
+            fam.path(),
+            T,
+        )
+        .unwrap();
+        assert_eq!(found, fam.path().join("eza.yml"));
+        let err = asset(
+            "x.toml",
+            Base::Theme {
+                dirs: &dirs,
+                id: "catppuccin/latte",
+            },
+            fam.path(),
+            T,
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(
+            err.contains("x.toml") && err.contains("theme catppuccin/latte"),
+            "{err}"
+        );
+        assert!(
+            asset(
+                "../../x",
+                Base::Theme {
+                    dirs: &dirs,
+                    id: "catppuccin/latte"
+                },
+                fam.path(),
+                T
+            )
+            .is_err()
+        );
     }
 
     #[test]
@@ -167,11 +252,11 @@ mod tests {
         std::fs::create_dir(dir.path().join("img")).unwrap();
         std::fs::write(dir.path().join("img/bg.png"), "x").unwrap();
         assert_eq!(
-            asset("./img/bg.png", dir.path(), dir.path(), T).unwrap(),
+            asset("./img/bg.png", plugin(dir.path()), dir.path(), T).unwrap(),
             dir.path().join("./img/bg.png")
         );
-        let err = asset("../other/x.png", dir.path(), dir.path(), T).unwrap_err();
+        let err = asset("../other/x.png", plugin(dir.path()), dir.path(), T).unwrap_err();
         assert!(err.to_string().contains("../other/x.png"));
-        assert!(asset("img/../../x", dir.path(), dir.path(), T).is_err());
+        assert!(asset("img/../../x", plugin(dir.path()), dir.path(), T).is_err());
     }
 }

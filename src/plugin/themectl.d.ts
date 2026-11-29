@@ -79,8 +79,12 @@ declare module "themectl" {
 
   export function which(name: string): string | null;
 
-  /** A file in the plugin directory or an https:// URL, cached. Returns a local path. */
-  export function asset(src: string): string;
+  /**
+   * A relative file or an https:// URL (downloaded once, cached). Returns a local path.
+   * Relative files come from the plugin directory, or with { from: "theme" } from the
+   * variant folder, then the family folder.
+   */
+  export function asset(src: string, options?: { from?: "plugin" | "theme" }): string;
 
   export const color: {
     mix(a: string, b: string, t: number): string;
