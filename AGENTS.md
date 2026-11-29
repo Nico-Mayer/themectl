@@ -81,9 +81,10 @@ specs when done. Use `/opsx:explore` to think a topic through first.
 - Sync plugin API: no async runtime.
 - One crate. A test fails on schema drift.
 - Crates: `clap` + `clap_complete`, `demand` (prompts), `anyhow`,
-  `thiserror`, `tracing`, `serde`, `toml`, `toml_edit`, `jsonc-parser`
-  (`cst`), `rquickjs`, `ureq`, `etcetera`, `schemars`. Dev: `insta`,
-  `tempfile`, `assert_cmd`. Git runs through the `git` binary.
+  `thiserror`, `tracing`, `tracing-subscriber`, `serde`, `toml`,
+  `toml_edit`, `jsonc-parser` (`cst`), `rquickjs` 0.15, `ureq`,
+  `etcetera`, `which`, `sha2` (asset cache keys), `schemars`. Dev:
+  `insta`, `tempfile`, `assert_cmd`. Git runs through the `git` binary.
 - Release: `svu` + `cargo-release` + `dist` (shell and PowerShell
   installers). First Rust release is `1.0.0` via `mise run release major`.
 - hk: `cargo fmt` on pre-commit, clippy with `-D warnings` on pre-push.
@@ -99,7 +100,10 @@ specs when done. Use `/opsx:explore` to think a topic through first.
   true` and the theme has a palette. Plugins without a section export
   `supports() { return true }`.
 - Names match `^[a-z0-9][a-z0-9-]*$`. Builtin names and core keys
-  (`appearance`, `wallpaper_sources`, `plugins`) are reserved.
+  (`appearance`, `palette`, `plugins`, `schedule`, `wallpaper_sources`,
+  `defaults`, `variants`) are reserved.
+- Plugin settings are the `[<name>]` table in `themectl.toml`; its
+  `palette` key is the core's fallback switch.
 - `api` changes only on breaking changes. No minimum core version; plugins
   feature-detect new functions. `version` is display only.
 - Config root: `themes/`, `plugins/<name>/`, `schemas/`, `themectl.d.ts`,
@@ -154,11 +158,13 @@ specs when done. Use `/opsx:explore` to think a topic through first.
   `asset`, `color`, `log`.
 - `paths`: `home`, `config`, `data`, `cache` per OS, and `expand()`.
 - `fs`: `read`, `write`, `remove`, `exists`. `write` creates parent dirs,
-  writes atomically, skips unchanged files and reports what changed.
+  writes atomically, keeps symlinks and permissions and skips unchanged
+  files. Changed files are those that differ at hook end.
 - `edit.toml(path, obj)` and `edit.jsonc(path, obj)` keep comments and
-  formatting. Flat object of keys to set; `null` deletes; nested keys as
-  arrays. Open question: a callback form (`doc => ...`) to read before
-  writing may be added later, feature-detected.
+  formatting and line endings, in one write. Plain objects merge into
+  tables, `edit.replace(obj)` replaces a table whole, `null` deletes.
+  Open question: a callback form (`doc => ...`) to read before writing
+  may be added later, feature-detected.
 - `exec(cmd, args, { timeout })` returns `{ code, stdout, stderr }`.
 - `asset(src)`: a plugin-dir file or an https URL, cached; returns a local
   path.
