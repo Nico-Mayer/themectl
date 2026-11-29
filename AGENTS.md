@@ -131,6 +131,13 @@ specs when done. Use `/opsx:explore` to think a topic through first.
   `subdir`, the plugin root is inside the clone. Install pins the current
   commit of the default branch; `sync` fetches exactly that commit.
 - `update` shows the old and new commit per entry.
+- `themectl.lock` is the only source of truth: cloned themes and plugins
+  without an entry do not load; `doctor` lists such folders.
+- Install accepts `https://` urls and `file://` urls; a `file://` entry
+  only works on the machine that has the path (used by tests).
+- Install, update and sync share one git path: `init`, `fetch --depth 1`
+  by `HEAD` or commit, `checkout --detach`. git only runs in folders with
+  `.git` and never prompts for credentials.
 - `update` follows the default branch and refuses a plugin whose `name` or
   `api` changed. No `url@tag` for now; it can be added later.
 - `themectl sync` clones every pinned theme and plugin on a new machine.
