@@ -279,7 +279,7 @@ specs when done. Use `/opsx:explore` to think a topic through first.
 5. [x] Core: theme parsing and variant resolution, store, settings, CLI,
    builtins `system-appearance` and `wallpaper` (macOS, Windows)
 6. [x] Plugin host and API
-7. [ ] Plugin install, update and discovery
+7. [x] Plugin install, update and discovery
 8. [ ] Schedule: `auto`, `schedule install | uninstall | status`
 9. [ ] Own plugins for the apps in daily use
 10. [ ] Docs, then merge into `main` and release `1.0.0`; then switch the
