@@ -9,7 +9,7 @@ themes.
 ## Requirements
 
 ### Requirement: Theme families
-A theme family SHALL be a folder `<name>/` with a `theme.toml`, found in the own `themes/` of the config root and in the cloned `themes/` of the data folder. Family names SHALL match `^[a-z0-9][a-z0-9._-]*$`. When both places hold the same name, the own family SHALL win and `doctor` SHALL warn.
+A theme family SHALL be a folder `<name>/` with a `theme.toml`, found in the own `themes/` of the config root and, for names with a `[themes.<name>]` lock entry, in the cloned `themes/` of the data folder. Family names SHALL match `^[a-z0-9][a-z0-9._-]*$`. When both places hold the same name, the own family SHALL win and `doctor` SHALL warn.
 
 #### Scenario: Own family wins
 - **WHEN** `catppuccin` exists in both theme folders
@@ -18,6 +18,10 @@ A theme family SHALL be a folder `<name>/` with a `theme.toml`, found in the own
 #### Scenario: Folder without theme.toml
 - **WHEN** `themes/notes/` has no `theme.toml`
 - **THEN** it is not listed as a family
+
+#### Scenario: Cloned folder without lock entry
+- **WHEN** `<data>/themes/nord/` exists but `themectl.lock` has no `[themes.nord]`
+- **THEN** `nord` is not listed, `nord/dark` does not resolve, and it is not used as a wallpaper source
 
 ### Requirement: Theme file format
 `theme.toml` SHALL hold `[defaults]` and one `[variants.<v>]` table per variant; an empty variant table declares a variant that inherits everything. The core SHALL know only `appearance`, `wallpaper_sources` and `palette`; every other table is a section for the plugin of the same name.
