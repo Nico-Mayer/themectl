@@ -377,3 +377,17 @@ fn example_plugin_end_to_end() {
 
     assert_eq!(run()[0].1, Outcome::Unchanged);
 }
+
+#[test]
+fn infinite_exec_timeout_does_not_crash() {
+    let dir = plugin(
+        "a",
+        "import { exec } from 'themectl';
+         export function apply() { exec('git', ['--version'], { timeout: Infinity }); }",
+        &[],
+    );
+    load(dir.path())
+        .unwrap()
+        .apply(&test_ctx(None), soon())
+        .unwrap();
+}
