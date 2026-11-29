@@ -91,6 +91,8 @@ pub struct JsHooks {
 
 impl JsHooks {
     pub fn load(dir: &Path, name: &str, deadline: Instant) -> anyhow::Result<Self> {
+        // Imports are checked against this root; `absolute` keeps `..` on Unix.
+        let dir = &normalize(dir);
         let state = Rc::new(State {
             name: name.to_string(),
             dir: dir.to_path_buf(),
