@@ -1,0 +1,11 @@
+---
+source: src/cli/output.rs
+expression: "outcome_lines(&sample(), true).join(\"\\n\")"
+---
+ghostty    updated
+             ~/.config/ghostty/themes/themectl
+helix      unchanged
+nvim       skipped: theme has no nvim section
+wallpaper  skipped: no wallpaper for this theme
+zed        skipped: zed is not installed
+vscode     failed: settings.json is not valid JSON

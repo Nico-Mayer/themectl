@@ -1,0 +1,47 @@
+---
+source: src/core/store.rs
+expression: "serde_json::to_string_pretty(&latte).unwrap()"
+---
+{
+  "id": "catppuccin/latte",
+  "family": "catppuccin",
+  "variant": "latte",
+  "appearance": "light",
+  "wallpaper_sources": [
+    "city"
+  ],
+  "palette": {
+    "accent": "#cba6f7",
+    "accent_foreground": "#4c4f69",
+    "background": "#eff1f5",
+    "black": "#45475a",
+    "blue": "#89b4fa",
+    "border": "#d7d9e0",
+    "bright_black": "#585b70",
+    "bright_blue": "#89b4fa",
+    "bright_cyan": "#94e2d5",
+    "bright_green": "#a6e3a1",
+    "bright_magenta": "#f5c2e7",
+    "bright_red": "#f38ba8",
+    "bright_white": "#a6adc8",
+    "bright_yellow": "#f9e2af",
+    "comment": "#585b70",
+    "cursor": "#4c4f69",
+    "cyan": "#94e2d5",
+    "foreground": "#4c4f69",
+    "green": "#a6e3a1",
+    "magenta": "#f5c2e7",
+    "muted": "#8d90a1",
+    "red": "#f38ba8",
+    "selection": "#e6def6",
+    "surface": "#e2e4ea",
+    "white": "#bac2de",
+    "yellow": "#f9e2af"
+  },
+  "sections": {
+    "zed": {
+      "icon_theme": "Mocha Icons",
+      "theme": "Latte"
+    }
+  }
+}
