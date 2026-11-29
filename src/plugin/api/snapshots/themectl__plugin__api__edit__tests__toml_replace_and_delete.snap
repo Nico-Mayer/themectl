@@ -2,5 +2,7 @@
 source: src/plugin/api/edit.rs
 expression: out
 ---
+# my config
+
 [colors]
 a = 1
