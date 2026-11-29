@@ -201,9 +201,9 @@ specs when done. Use `/opsx:explore` to think a topic through first.
 1. [x] Clean branch: Go code, Go skills and old specs removed
 2. [x] Tooling: Rust toolchain, mise tasks, CI, release flow
 3. [x] hk Rust steps, prompt crate (`demand`)
-4. [ ] Plugin contract: manifest, hooks, API surface, `themectl.d.ts`
+4. [x] Plugin contract: manifest, hooks, API surface, `themectl.d.ts`
 5. [ ] Core: theme parsing and variant resolution, store, settings, CLI
-6. [ ] Plugin host and API
+6. [x] Plugin host and API
 7. [ ] Plugin install, update and discovery
 8. [ ] Schedule: `auto`, `schedule install | uninstall | status`
 9. [ ] Own plugins for the apps in daily use
