@@ -8,7 +8,7 @@ Defines how themes and plugins are installed from git, pinned in
 ## ADDED Requirements
 
 ### Requirement: Lockfile
-`themectl.lock` in the config root SHALL list themes under `[themes.<name>]` and plugins under `[plugins.<name>]`. A git entry SHALL hold `url`, `commit` and optionally `subdir` (plugins only); a local plugin SHALL hold `path` as an absolute path, written with `~` for the home folder. A missing lockfile SHALL mean nothing is installed. It is the only source of truth for cloned themes and plugins.
+`themectl.lock` in the config root SHALL list themes under `[themes.<name>]` and plugins under `[plugins.<name>]`. A git entry SHALL hold `url`, `commit` (the full lowercase hash) and optionally `subdir` (plugins only); a local plugin SHALL hold `path` as an absolute path, written with `~` for the home folder. A missing lockfile SHALL mean nothing is installed. It is the only source of truth for cloned themes and plugins.
 
 #### Scenario: Entry after install
 - **WHEN** a theme is installed from `https://github.com/Themectl-Themes/nord`
@@ -115,11 +115,15 @@ A `path` entry whose folder is missing SHALL make that plugin inactive with one 
 - **THEN** the plugin fails with a message naming `my-plugin` and `other`
 
 ### Requirement: Uninstall
-`themectl uninstall <name>` SHALL remove the lock entry and the clone, without running the plugin's `reset`; a local plugin's folder SHALL be kept. When a theme and a plugin share the name, it SHALL require `--theme` or `--plugin`. Settings SHALL stay unchanged.
+`themectl uninstall <name>` SHALL remove the lock entry and the clone, without running the plugin's `reset`; a local plugin's folder SHALL be kept. When a theme and a plugin share the name, it SHALL require `--theme` or `--plugin`. A clone with local changes SHALL only be removed after confirmation or with `--yes`. Settings SHALL stay unchanged.
 
 #### Scenario: Current theme removed
 - **WHEN** the user uninstalls the family of the current theme
 - **THEN** it is removed and a warning says the current theme is gone
+
+#### Scenario: Edited clone
+- **WHEN** a cloned theme has edited files and the user runs `themectl uninstall` without a terminal or `--yes`
+- **THEN** nothing is removed and the message names the folder
 
 #### Scenario: Unknown name
 - **WHEN** no entry has that name
