@@ -234,11 +234,12 @@ specs when done. Use `/opsx:explore` to think a topic through first.
   more with `accent`.
 - No palette import for now; authors copy colors by hand. It can be added
   later.
-
-### Proposed core defaults, not yet confirmed
-
-1. CLI: `list`, `set` (`random --light/--dark`), `current`, `wallpaper`,
-   `install`/`uninstall`/`update`, `refresh`, `doctor`, `cache clear`.
+- Core CLI (step 5): `list` (`ls`, `--light`/`--dark`), `set <id>` (`use`,
+  `apply`; `set random --light/--dark`; picker without id), `current`,
+  `refresh`, `wallpaper` (picker; `set <file>`, `set --random`, `list`),
+  `doctor`, `cache clear`, `completions <shell>`.
+- Step 7: `install`, `uninstall`, `update`, `sync`, `plugin add/remove/list`
+  (all share `themectl.lock`). Step 8: `auto`, `schedule ...`.
 
 ### Roadmap
 
