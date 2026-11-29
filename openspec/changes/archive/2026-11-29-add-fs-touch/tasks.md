@@ -9,7 +9,7 @@
 ## 2. Docs and checks
 
 - [x] 2.1 Document `fs.touch`, the feature check and the symlink behavior per platform in `docs/plugins.md`, and add `touch` to the `fs` list in `AGENTS.md` "Decided: plugin API"; verify both name the Windows symlink behavior
-- [ ] 2.2 Run `mise run check`; verify it passes, then CI is green on all three OSes after push
+- [x] 2.2 Run `mise run check`; verify it passes, then CI is green on all three OSes after push
 
 ## Workflow follow-up
 
