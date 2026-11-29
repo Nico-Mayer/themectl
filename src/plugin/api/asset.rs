@@ -59,7 +59,7 @@ pub fn download_cached(url: &str, cache_dir: &Path, timeout: Duration) -> anyhow
         other => anyhow::anyhow!("download {url} failed: {other}"),
     })?;
 
-    let tmp = target.with_extension(format!("{}.part", std::process::id()));
+    let tmp = super::fs::temp_path(&target);
     let result = (|| -> anyhow::Result<()> {
         let mut file = std::fs::File::create(&tmp)?;
         std::io::copy(&mut response.into_body().into_reader(), &mut file)?;
