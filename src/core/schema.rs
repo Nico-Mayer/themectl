@@ -170,6 +170,23 @@ mod tests {
         insta::assert_snapshot!(serde_json::to_string_pretty(&s).unwrap());
     }
 
+    /// Theme files point at this file on GitHub, so it must match the code.
+    #[test]
+    fn published_theme_schema_is_current() {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("schemas/theme.schema.json");
+        let want = serde_json::to_string_pretty(&theme_schema(&[])).unwrap()
+            + "
+";
+        if std::env::var_os("THEMECTL_UPDATE_SCHEMA").is_some() {
+            write_atomic(&path, want.as_bytes()).unwrap();
+        }
+        let have = std::fs::read_to_string(&path).unwrap_or_default();
+        assert!(
+            have == want,
+            "schemas/theme.schema.json is out of date; run THEMECTL_UPDATE_SCHEMA=1 cargo test"
+        );
+    }
+
     #[test]
     fn written_once() {
         let dir = tempfile::tempdir().unwrap();
