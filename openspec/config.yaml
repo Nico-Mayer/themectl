@@ -2,7 +2,7 @@ schema: spec-driven
 
 context: |
   Designs and tasks must cover macOS, Linux and Windows. State when a change is platform-specific.
-  Plugins must never break user config files: preserve comments and formatting, touch only owned keys.
+  The plugin API must never break user config files: preserve comments and formatting, touch only owned keys.
   A failing plugin must not stop other plugins from applying.
 
 rules:
@@ -11,9 +11,6 @@ rules:
     - Include a docs task when user-facing behavior or theme/settings fields change
 
 operations:
-  propose:
-    guidance:
-      - After propose, review the proposed change in an independent subagent using the /ponytail-review skill
   apply:
     guidance:
-      - After apply, review the change using the /subagent-review skill
+      - After apply, review the change in an independent subagent with the subagent-code-review skill
