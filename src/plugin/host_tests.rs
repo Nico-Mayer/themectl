@@ -53,6 +53,20 @@ fn relative_import_works() {
 }
 
 #[test]
+fn plugin_path_with_dot_dot_loads() {
+    let dir = plugin(
+        "a",
+        "import { x } from './x.js'; export function supports() { return x; }",
+        &[("x.js", "export const x = true;")],
+    );
+    let root = std::path::absolute(dir.path()).unwrap();
+    let detour = root.join("sub").join("..");
+    std::fs::create_dir(root.join("sub")).unwrap();
+    let mut hooks = JsHooks::load(&detour, "a", soon()).unwrap();
+    assert_eq!(hooks.supports(&test_ctx(None), soon()).unwrap(), Some(true));
+}
+
+#[test]
 fn import_outside_plugin_fails() {
     let outer = tempfile::tempdir().unwrap();
     std::fs::write(outer.path().join("evil.js"), "export const x = 1;").unwrap();
