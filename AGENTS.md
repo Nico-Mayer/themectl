@@ -76,7 +76,8 @@ specs when done. Use `/opsx:explore` to think a topic through first.
   Generated files are always named `themectl` so `reset` can remove them.
 - Palette import from Windows Terminal or Ghostty files, early, to keep the
   required palette cheap for theme authors.
-- Plugin install: `git clone` from an https URL, commit pinned in a lockfile.
+- Plugin and theme install: `git clone` from an https URL, commit pinned in
+  one lockfile, `themectl.lock`.
 - Plugin discovery: a GitHub repo topic.
 - Sync plugin API: no async runtime.
 - One crate. A test fails on schema drift.
@@ -107,19 +108,21 @@ specs when done. Use `/opsx:explore` to think a topic through first.
 - `api` changes only on breaking changes. No minimum core version; plugins
   feature-detect new functions. `version` is display only.
 - Config root: `themes/`, `plugins/<name>/`, `schemas/`, `themectl.d.ts`,
-  `themectl.toml`, `plugins.lock`. Theme data and settings stay in separate
+  `themectl.toml`, `themectl.lock`. Theme data and settings stay in separate
   files.
 - The config root is shared across machines through dotfiles.
-  `plugins.lock` and `themectl.toml` are shared; `plugins/`, `schemas/` and
+  `themectl.lock` and `themectl.toml` are shared; `plugins/`, `schemas/` and
   `themectl.d.ts` are not (cloned or regenerated).
-- `plugins.lock` holds `url`, `subdir` and `commit`, or `path` for local
-  plugins. One clone per plugin.
+- `themectl.lock` holds plugins and theme families: `url`, `subdir` and
+  `commit`, or `path` for local plugins. One clone per entry. Themes
+  written by hand sit in `themes/` and are not in the lock.
 - `plugin add <url>` shows url, commit, metadata and one trust warning.
   `plugin add ./dir` adds a local plugin. `plugin add` never edits settings.
 - `plugin update` follows the default branch and refuses if `name` or `api`
   changed. No `url@tag` for now; it can be added later.
-- `plugin sync` clones the pinned commits on a new machine. `doctor` and
-  `set` report missing pinned plugins and suggest it; no auto-install.
+- `themectl sync` clones every pinned theme and plugin on a new machine.
+  `doctor` and `set` report missing pinned entries and suggest it; no
+  auto-install.
 - A missing local `path` plugin is inactive with one warning, not an error.
 - Enable list: all installed plugins by default; `plugins = [...]` limits
   it. Plugins inactive on the current platform stay silent.
@@ -198,6 +201,8 @@ specs when done. Use `/opsx:explore` to think a topic through first.
 
 ### Decided: core
 
+- Themes `install`, `uninstall` and `update` from git, pinned in
+  `themectl.lock` with the plugins; `update` refreshes both.
 - Theme files for plugins: `asset(src, { from: "theme" })` resolves a
   relative path from a theme section against the variant folder first,
   then the family folder, like Go. Plain `asset(src)` stays plugin-relative.
@@ -209,14 +214,12 @@ specs when done. Use `/opsx:explore` to think a topic through first.
    checked against their `theme.schema.json`.
 2. The core derives missing optional palette colors; palette import from
    Windows Terminal and Ghostty is a command.
-3. Theme `install`, `uninstall` and `update` from git, pinned in the same
-   lockfile as plugins.
-4. The current theme lives in the per-machine state file, not in the config
+3. The current theme lives in the per-machine state file, not in the config
    root.
-5. Wallpaper candidates and random pick as in Go; the core picks.
-6. `themectl.toml`: `plugins = [...]`, `[<plugin>]` tables, `[schedule]`;
+4. Wallpaper candidates and random pick as in Go; the core picks.
+5. `themectl.toml`: `plugins = [...]`, `[<plugin>]` tables, `[schedule]`;
    the core writes the combined schemas.
-7. CLI: `list`, `set` (`random --light/--dark`), `current`, `wallpaper`,
+6. CLI: `list`, `set` (`random --light/--dark`), `current`, `wallpaper`,
    `install`/`uninstall`/`update`, `refresh`, `doctor`, `cache clear`.
 
 ### Roadmap
