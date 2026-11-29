@@ -208,20 +208,31 @@ specs when done. Use `/opsx:explore` to think a topic through first.
 - Theme files for plugins: `asset(src, { from: "theme" })` resolves a
   relative path from a theme section against the variant folder first,
   then the family folder, like Go. Plain `asset(src)` stays plugin-relative.
+- Theme format as in Go: `themes/<family>/theme.toml` with `[defaults]` and
+  `[variants.<v>]`; `appearance` required. The core knows only
+  `appearance`, `wallpaper_sources` and `palette`; other tables belong to
+  plugins and are checked against their `theme.schema.json`. Existing Go
+  theme folders keep working; no more `current/` folder or per-app path
+  settings.
+- Own `themes/` and cloned themes can clash: `install` refuses a family
+  name that exists in either; if both exist, the own theme wins and
+  `doctor` warns.
+- The current theme lives in the per-machine state file.
+- Wallpapers: candidates come from the variant's `wallpaper/` (always,
+  whole), the family's `wallpaper/` (always included now) and
+  `wallpaper_sources` (theme ids or `shared_wallpapers/<name>`). In the
+  family folder and in sources, top-level files fit every variant; files in
+  `light/` or `dark/` only fit variants with that `appearance`. The random
+  pick skips the current wallpaper. The core picks, then hands the path on.
+- `themectl.toml`: `plugins = [...]`, `[<plugin>]` tables, `[schedule]`; the
+  core writes the combined schemas.
+- `set random --light/--dark` as in Go.
 
 ### Proposed core defaults, not yet confirmed
 
-1. Theme format as in Go; the core knows only `appearance`,
-   `wallpaper_sources` and `palette`, other tables belong to plugins and are
-   checked against their `theme.schema.json`.
-2. The core derives missing optional palette colors; palette import from
+1. The core derives missing optional palette colors; palette import from
    Windows Terminal and Ghostty is a command.
-3. The current theme lives in the per-machine state file, not in the config
-   root.
-4. Wallpaper candidates and random pick as in Go; the core picks.
-5. `themectl.toml`: `plugins = [...]`, `[<plugin>]` tables, `[schedule]`;
-   the core writes the combined schemas.
-6. CLI: `list`, `set` (`random --light/--dark`), `current`, `wallpaper`,
+2. CLI: `list`, `set` (`random --light/--dark`), `current`, `wallpaper`,
    `install`/`uninstall`/`update`, `refresh`, `doctor`, `cache clear`.
 
 ### Roadmap
