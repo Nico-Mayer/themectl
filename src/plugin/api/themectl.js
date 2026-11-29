@@ -14,6 +14,7 @@ export const fs = Object.freeze({
   write: (path, content) => n.fsWrite(String(path), String(content)),
   remove: (path) => n.fsRemove(String(path)),
   exists: (path) => n.fsExists(String(path)),
+  touch: (path) => n.fsTouch(String(path)),
 });
 
 export const edit = Object.freeze({

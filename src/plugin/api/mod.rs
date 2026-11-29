@@ -70,7 +70,7 @@ impl State {
         };
         let edited =
             apply(&text, changes).with_context(|| format!("cannot edit {}", path.display()))?;
-        self.tracker.borrow_mut().touch(&path);
+        self.tracker.borrow_mut().record(&path);
         fs::write_atomic(&path, edited.as_bytes())?;
         Ok(())
     }
@@ -126,19 +126,23 @@ pub fn install<'js>(cx: &Ctx<'js>, state: Rc<State>) -> rquickjs::Result<()> {
     func!("fsWrite", |cx, s, p: String, content: String| {
         s.guard("fs.write")?;
         let path = s.path(&p)?;
-        s.tracker.borrow_mut().touch(&path);
+        s.tracker.borrow_mut().record(&path);
         fs::write_atomic(&path, content.as_bytes()).map(|_| ())
     });
     func!("fsRemove", |cx, s, p: String| {
         s.guard("fs.remove")?;
         let path = s.path(&p)?;
-        s.tracker.borrow_mut().touch(&path);
+        s.tracker.borrow_mut().record(&path);
         match std::fs::remove_file(&path) {
             Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
                 Err(e).with_context(|| format!("cannot remove {}", path.display()))
             }
             _ => Ok(()),
         }
+    });
+    func!("fsTouch", |cx, s, p: String| {
+        s.guard("fs.touch")?;
+        fs::touch(&s.path(&p)?)
     });
     func!("fsExists", |cx, s, p: String| {
         s.guard("fs.exists")?;
