@@ -122,8 +122,15 @@ specs when done. Use `/opsx:explore` to think a topic through first.
   (the repo's `theme.toml` or `plugin.toml` decides the kind), `install
   ./dir` for a local plugin, `uninstall <name>`, `update [name]`, `sync`,
   `search [query]`, `plugin list`. `plugin check` stays. No `plugin add`.
-- Installing a plugin shows url, commit, metadata and one trust warning.
-  Install never edits settings.
+- Installing a plugin shows url, commit, metadata and one trust warning,
+  then asks; without a terminal it needs `--yes`. Themes hold no code and
+  get no prompt. Install never edits settings.
+- `themectl.lock` has `[themes.<name>]` and `[plugins.<name>]` tables, so a
+  theme and a plugin cannot collide.
+- Clones go to `<data>/themes/<name>` and `<data>/plugins/<name>`; with
+  `subdir`, the plugin root is inside the clone. Install pins the current
+  commit of the default branch; `sync` fetches exactly that commit.
+- `update` shows the old and new commit per entry.
 - `update` follows the default branch and refuses a plugin whose `name` or
   `api` changed. No `url@tag` for now; it can be added later.
 - `themectl sync` clones every pinned theme and plugin on a new machine.
