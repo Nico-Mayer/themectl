@@ -82,8 +82,8 @@ specs when done. Use `/opsx:explore` to think a topic through first.
 - Crates: `clap` + `clap_complete`, `demand` (prompts), `anyhow`,
   `thiserror`, `tracing`, `tracing-subscriber`, `serde`, `toml`,
   `toml_edit`, `jsonc-parser` (`cst`), `rquickjs` 0.15, `ureq`,
-  `etcetera`, `which`, `sha2` (asset cache keys), `fastrand`,
-  `windows-sys` (Windows only). Schemas are built by hand with
+  `etcetera`, `which`, `sha2` (asset cache keys), `fastrand`, `jiff`
+  (local time zone), `windows-sys` (Windows only). Schemas are built by hand with
   `serde_json`, not `schemars`, because they combine plugin files. Dev:
   `insta`, `tempfile`, `assert_cmd`. Git runs through the `git` binary.
 - Release: `svu` + `cargo-release` + `dist` (shell and PowerShell
@@ -207,16 +207,33 @@ specs when done. Use `/opsx:explore` to think a topic through first.
   an OS timer runs `themectl auto`.
 - Config in `themectl.toml`:
   `[schedule]` with `light` and `dark` slots, each `{ at = "HH:MM", theme }`.
-  `theme` is `family/variant`, `random`, or a list to pick from. `random`
-  only picks themes whose `appearance` matches the slot.
+  Both slots required, `at` is 24h and differs between slots. `theme` is
+  `family/variant`, `random`, or a list of ids to pick from. `random` only
+  picks themes whose `appearance` matches the slot. Without `[schedule]`,
+  `auto` does nothing and exits 0.
 - `themectl auto` works out the active slot from the current time and
-  applies it if needed. No prompts, quiet output, safe to run often.
+  applies it if needed. No prompts, safe to run often. Silent on success;
+  errors go to `<data>/auto.log`.
+- `state.toml` keeps only the start time of the last slot `auto` applied.
+  `auto` acts only when the current slot started later, so a manual `set`
+  is kept until the next slot without an override flag. A random or list
+  pick happens once per slot and skips the current theme.
+- Local time and DST through the `jiff` crate (std cannot read the local
+  time zone).
 - `themectl schedule install | uninstall | status` registers launchd, Task
-  Scheduler or a systemd user timer: every 5 minutes and at login, so boot
-  and wakeup catch up. Run-on-wake options are not verified yet.
-- A manual `set` is kept until the next slot starts.
-- Per-machine state file outside the config root (not in dotfiles): active
-  slot, random pick, manual override.
+  Scheduler or a systemd user timer: every 5 minutes and at login. `auto`
+  catches up on missed slots, so after boot or wakeup the switch happens
+  within 5 minutes; no separate wake trigger.
+- Windows: the task runs `conhost.exe --headless themectl auto`. Tested on
+  Windows 11 with Windows Terminal as default: a plain console task opens a
+  Terminal window, the headless one shows nothing and runs in the user's
+  session with HKCU access. `--headless` is undocumented.
+- macOS: the LaunchAgent runs the `themectl` binary directly (no shell or
+  `osascript` wrapper), so the Automation prompt for System Events names
+  themectl. `schedule install` starts the agent once right away so the
+  prompt shows while the user is there; a denied run fails `osascript` and
+  lands in `auto.log`, and `schedule status` shows the last error. Not
+  tested on a Mac yet; verify during apply.
 - Core needs: idempotent and fast `set`, appearance-aware `random`, no
   prompts without a terminal.
 - Later: sunrise and sunset from a configured location; live OS appearance
