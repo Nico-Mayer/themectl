@@ -169,6 +169,27 @@ specs when done. Use `/opsx:explore` to think a topic through first.
 - `themectl.d.ts` is written by hand, embedded in the binary, and a test
   fails when it drifts from the Rust API.
 
+### Decided: schedule
+
+- Time-based light and dark switch, designed in from the start. No daemon:
+  an OS timer runs `themectl auto`.
+- Config in `themectl.toml`:
+  `[schedule]` with `light` and `dark` slots, each `{ at = "HH:MM", theme }`.
+  `theme` is `family/variant`, `random`, or a list to pick from. `random`
+  only picks themes whose `appearance` matches the slot.
+- `themectl auto` works out the active slot from the current time and
+  applies it if needed. No prompts, quiet output, safe to run often.
+- `themectl schedule install | uninstall | status` registers launchd, Task
+  Scheduler or a systemd user timer: every 5 minutes and at login, so boot
+  and wakeup catch up. Run-on-wake options are not verified yet.
+- A manual `set` is kept until the next slot starts.
+- Per-machine state file outside the config root (not in dotfiles): active
+  slot, random pick, manual override.
+- Core needs: idempotent and fast `set`, appearance-aware `random`, no
+  prompts without a terminal.
+- Later: sunrise and sunset from a configured location; live OS appearance
+  follow (needs a watcher).
+
 ### Roadmap
 
 1. [x] Clean branch: Go code, Go skills and old specs removed
@@ -178,5 +199,6 @@ specs when done. Use `/opsx:explore` to think a topic through first.
 5. [ ] Core: theme parsing and variant resolution, store, settings, CLI
 6. [ ] Plugin host and API
 7. [ ] Plugin install, update and discovery
-8. [ ] Own plugins for the apps in daily use
-9. [ ] Docs, then merge into `main` and release `1.0.0`
+8. [ ] Schedule: `auto`, `schedule install | uninstall | status`
+9. [ ] Own plugins for the apps in daily use
+10. [ ] Docs, then merge into `main` and release `1.0.0`
