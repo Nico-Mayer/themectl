@@ -299,6 +299,37 @@ specs when done. Use `/opsx:explore` to think a topic through first.
   `plugin.toml`, and no theme family is named like an app.
 - The org rename moves the theme repos; update their urls in
   `themectl.lock` (dotfiles), the theme READMEs and this repo.
+- Plugins never edit user configs, which live in dotfiles. They write only
+  files named `themectl`; the user's config points at them once, and each
+  plugin's `check` warns with the exact line when it is missing:
+  - ghostty: `config-file = ?themectl` in the config; the plugin writes
+    `themectl` with `theme = ...`; reload with `pkill -USR2 ghostty`.
+  - helix: `theme = "themectl"`; the plugin writes `themes/themectl.toml`
+    with `inherits = ...`; reload with SIGUSR1 (documented, macOS and
+    Linux).
+  - yazi: `[flavor] dark/light = "themectl"`; the plugin writes
+    `flavors/themectl.yazi`; applies on the next start.
+  - eza: the plugin writes `theme.yml` (not in dotfiles).
+  - windows-terminal: profile `colorScheme = "themectl"` and window
+    `theme = "system"`; the plugin writes a fragment with only the
+    `themectl` scheme (fragment profiles get copied into `settings.json`),
+    then touches `settings.json`. Tested: a fragment change alone does not
+    reload, touching `settings.json` does and leaves its content alone;
+    Go relied on the reload re-reading fragment schemes. Custom tab colors
+    from Go are dropped: `system` follows the OS appearance.
+  - zed: `"theme": "themectl"`; the plugin writes `themes/themectl.json`,
+    copied from the installed extension's theme or built from the palette.
+    Zed watches its themes folder (commit #7173); not tested here. The icon
+    theme stays a fixed setting.
+- Needs `fs.touch(path)` in the plugin API (feature-detected) for
+  windows-terminal.
+- Each plugin is its own repo `themectl/<name>`, created from the template
+  `Nico-Mayer/agentic-template` (mise, hk, OpenSpec). Its `AGENTS.md`
+  starts with that plugin's decisions from this file. Plugins are planned
+  and built in their own repos, independently, after the core here is
+  finished; this repo only creates them.
+- `fs.touch` is a small core change here, before the windows-terminal
+  plugin needs it.
 
 ### Roadmap
 
@@ -311,6 +342,8 @@ specs when done. Use `/opsx:explore` to think a topic through first.
 6. [x] Plugin host and API
 7. [x] Plugin install, update and discovery
 8. [x] Schedule: `auto`, `schedule install | uninstall | status`
-9. [ ] Own plugins for the apps in daily use
+9. [ ] Own plugins: `fs.touch` core change, then create the six plugin
+   repos from the template with their decisions in `AGENTS.md`; building
+   them happens in those repos
 10. [ ] Docs, then merge into `main` and release `1.0.0`; then switch the
     local mise install from the Go v0.10.1 to the Rust build
