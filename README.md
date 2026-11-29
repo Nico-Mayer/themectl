@@ -1,15 +1,146 @@
 # themectl
 
-Manage and apply themes across your tools with one command.
+Apply one theme across your tools with one command. A theme is a
+`family/variant` such as `catppuccin/latte`; themectl hands it to every
+enabled plugin and builtin in one parallel pass.
 
-This branch is a rewrite in Rust, and nothing on it is usable yet. The
-working Go version is on `main`.
+This branch is a rewrite in Rust. The Go version is on `main`.
+
+## Usage
+
+```sh
+themectl list                       # list themes (ls); --light, --dark, --json
+themectl set <theme>                # apply a theme (use, apply)
+themectl set                        # pick a theme in a list
+themectl set random --dark          # apply a random theme
+themectl current                    # show the current theme; --json
+themectl refresh                    # apply the current theme again
+themectl wallpaper                  # pick a wallpaper of the current theme
+themectl wallpaper set --random     # random wallpaper of the current theme
+themectl wallpaper set <file>       # use your own image
+themectl wallpaper list [theme]     # list a theme's wallpapers
+themectl doctor                     # folders, settings and plugin status; --json
+themectl cache clear                # delete downloaded assets
+themectl completions <shell>        # bash, zsh, fish, powershell, elvish
+themectl plugin check <dir>         # check a plugin without running it
+```
+
+`-v` shows what each plugin changed. Pickers only open in a terminal;
+in scripts, pass the theme or file.
+
+## Folders
+
+| Folder | Holds | Dotfiles |
+| --- | --- | --- |
+| `~/.config/themectl` | your `themes/`, `themectl.toml`, `shared_wallpapers/`, generated `schemas/` and `themectl.d.ts` | yes, but ignore `schemas/` and `themectl.d.ts` |
+| `~/.local/share/themectl` (Windows: `%LOCALAPPDATA%\themectl`) | `plugins/`, cloned `themes/`, `state.toml` (current theme and wallpaper) | no |
+
+`THEMECTL_CONFIG_DIR`, `THEMECTL_DATA_DIR` and `THEMECTL_CACHE_DIR` move
+these folders, for example for a portable setup.
+
+Until `themectl sync` exists, copy plugin folders into the data folder's
+`plugins/` by hand.
+
+## Themes
+
+Each family is a folder in `themes/` with a `theme.toml`: `[defaults]`
+plus one `[variants.<name>]` table per variant. A variant takes each
+top-level key from itself or from `[defaults]`; inside a table, each key of
+the variant wins. Every variant needs an `appearance` and a full palette.
+
+```toml
+#:schema ../../schemas/theme.schema.json
+[defaults]
+appearance = "dark"
+
+[defaults.palette]
+background = "#1e1e2e"
+foreground = "#cdd6f4"
+accent = "#cba6f7"
+black = "#45475a"
+red = "#f38ba8"
+green = "#a6e3a1"
+yellow = "#f9e2af"
+blue = "#89b4fa"
+magenta = "#f5c2e7"
+cyan = "#94e2d5"
+white = "#bac2de"
+bright_black = "#585b70"
+bright_red = "#f38ba8"
+bright_green = "#a6e3a1"
+bright_yellow = "#f9e2af"
+bright_blue = "#89b4fa"
+bright_magenta = "#f5c2e7"
+bright_cyan = "#94e2d5"
+bright_white = "#a6adc8"
+
+[defaults.ghostty]          # a section for the ghostty plugin
+theme = "Catppuccin Mocha"
+
+[variants.mocha]            # empty: inherits everything
+
+[variants.latte]
+appearance = "light"
+
+[variants.latte.palette]    # only these colors change
+background = "#eff1f5"
+foreground = "#4c4f69"
+```
+
+`surface`, `border`, `muted`, `comment`, `selection`, `cursor` and
+`accent_foreground` are optional; themectl derives them when missing. A
+plugin without a section in the theme can still build its theme from the
+palette. Set `palette = "never"` in its settings to turn that off.
+
+Files next to `theme.toml` or in a variant folder (`latte/nvim.lua`) are
+available to plugins.
+
+## Wallpapers
+
+themectl picks a random wallpaper on `set`, never the current one, from:
+
+- the variant's `wallpaper/` folder, for example `catppuccin/latte/wallpaper/`;
+- the family's `wallpaper/` folder;
+- each `wallpaper_sources` entry: a theme id like `nord/polar`, or a folder
+  name in `shared_wallpapers/`.
+
+In the family folder and in sources, images in `light/` or `dark/` are
+only used for variants with that appearance; images at the top level fit
+every variant. `.jpg`, `.jpeg` and `.png` work everywhere, `.heic` on
+macOS only.
+
+## Settings
+
+`themectl.toml` is optional.
+
+```toml
+#:schema schemas/settings.schema.json
+plugins = ["ghostty", "wallpaper", "system-appearance"]   # omit to run all
+
+[ghostty]                  # settings for one plugin
+config_dir = "~/.config/ghostty"
+palette = "never"          # no theme built from the palette
+```
+
+## Builtins
+
+On macOS and Windows, `system-appearance` switches the OS between light and
+dark mode, and `wallpaper` sets the desktop picture. Both only change
+something when the OS is not already in that state. On Linux, use a
+plugin for this. On macOS the first run asks whether themectl may control
+System Events; allow it in System Settings > Privacy & Security >
+Automation.
+
+## Coming from the Go version
+
+- Add a `[palette]` to every theme family.
+- App sections such as `[defaults.zed]` need a matching plugin.
+- Family folder names must use lowercase letters, digits, dots,
+  underscores and dashes; rename others.
+- The current theme now lives in the data folder, so set it once per
+  machine.
 
 ## Plugins
 
 App support comes from plugins. See [docs/plugins.md](docs/plugins.md) to
-write one, and check it with:
-
-```sh
-themectl plugin check ./my-plugin
-```
+write one, and check it with `themectl plugin check ./my-plugin`.

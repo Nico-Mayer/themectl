@@ -18,6 +18,10 @@ my-plugin/
 `index.js` can import `themectl` and other files inside the plugin
 directory. Nothing else can be imported.
 
+themectl loads every plugin folder in `plugins/` of its data folder
+(`~/.local/share/themectl`, on Windows `%LOCALAPPDATA%\themectl`). Until
+`themectl sync` exists, copy your plugin folder there to use it.
+
 ## `plugin.toml`
 
 ```toml
@@ -82,6 +86,10 @@ import { paths, fs, edit, exec, which, asset, color, log } from "themectl";
   `which(name)` returns a program's path or `null`.
 - `asset(src)` returns a local path for a file in the plugin directory or an
   `https://` URL, which is downloaded once and cached.
+  `asset(src, { from: "theme" })` looks for a relative file in the theme
+  instead: the variant folder first (`catppuccin/latte/nvim.lua`), then the
+  family folder (`catppuccin/nvim.lua`). Use it for files a theme ships,
+  such as a value from `ctx.section`.
 - `color.mix`, `color.lighten`, `color.darken`, `color.alpha` and
   `color.luminance` work on `#rrggbb` and `#rrggbbaa` strings.
 - `log.debug`, `log.info` and `log.warn` print messages tagged with the
