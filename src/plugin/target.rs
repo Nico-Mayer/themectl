@@ -70,18 +70,9 @@ pub enum SkipReason {
     Unhealthy(String),
 }
 
+#[derive(Default)]
 pub struct RunOptions<'a> {
     pub enabled: Option<&'a [String]>,
-    pub timeout: Duration,
-}
-
-impl Default for RunOptions<'_> {
-    fn default() -> Self {
-        Self {
-            enabled: None,
-            timeout: HOOK_TIMEOUT,
-        }
-    }
 }
 
 /// Runs every enabled target for the current platform in parallel and
@@ -113,7 +104,7 @@ pub fn run_all(
             .iter()
             .map(|&t| {
                 let input = input_for(t.name());
-                s.spawn(move || run_one(t, &input, opts.timeout))
+                s.spawn(move || run_one(t, &input))
             })
             .collect();
         active
@@ -129,9 +120,9 @@ pub fn run_all(
     })
 }
 
-fn run_one(target: &dyn Target, input: &Input, timeout: Duration) -> Outcome {
+fn run_one(target: &dyn Target, input: &Input) -> Outcome {
     let ctx = &input.ctx;
-    let deadline = || Instant::now() + timeout;
+    let deadline = || Instant::now() + HOOK_TIMEOUT;
     let failed = |e: anyhow::Error| Outcome::Failed {
         error: format!("{e:#}"),
     };
@@ -418,7 +409,6 @@ pub mod tests {
         let enabled = vec!["ghostty".to_string()];
         let opts = RunOptions {
             enabled: Some(&enabled),
-            ..Default::default()
         };
         let out = run_all(&targets, &opts, |_| Input {
             ctx: test_ctx(Some(serde_json::json!({}))),
