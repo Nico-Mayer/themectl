@@ -4,7 +4,7 @@
 
 - [x] 1.1 Add `clap`, `anyhow`, `thiserror`, `tracing`, `tracing-subscriber`, `serde`, `toml`, `toml_edit`, `jsonc-parser` (`cst`), `rquickjs` 0.15 (`loader`, `macro`), `ureq`, `etcetera`, `which`, `sha2` and dev `tempfile`, `insta`, `assert_cmd` to `Cargo.toml`; verify `mise run check` passes
 - [x] 1.2 Create the `src/plugin/` module layout from design.md, a `tracing-subscriber` setup in `main`, and a clap `plugin check <dir>` stub; verify `cargo run -- plugin check --help` prints help
-- [ ] 1.3 Run CI on `ubuntu-latest`, `macos-latest` and `windows-latest` in `.github/workflows/ci.yml`; verify all three jobs pass on a pushed branch
+- [x] 1.3 Run CI on `ubuntu-latest`, `macos-latest` and `windows-latest` in `.github/workflows/ci.yml`; verify all three jobs pass on a pushed branch
 
 ## 2. Manifest
 
@@ -51,4 +51,4 @@
 
 ## 9. Integration
 
-- [ ] 9.1 Run an example plugin end to end with `run_all` and a fixture `ctx` in a temp home: writes a file, second run is unchanged; verify with an integration test, then `mise run check` on all three CI platforms
+- [x] 9.1 Run an example plugin end to end with `run_all` and a fixture `ctx` in a temp home: writes a file, second run is unchanged; verify with an integration test, then `mise run check` on all three CI platforms
