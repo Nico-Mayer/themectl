@@ -118,10 +118,14 @@ specs when done. Use `/opsx:explore` to think a topic through first.
 - `themectl.lock` holds plugins and theme families: `url`, `subdir` and
   `commit`, or `path` for local plugins. One clone per entry. Themes
   written by hand sit in `themes/` and are not in the lock.
-- `plugin add <url>` shows url, commit, metadata and one trust warning.
-  `plugin add ./dir` adds a local plugin. `plugin add` never edits settings.
-- `plugin update` follows the default branch and refuses if `name` or `api`
-  changed. No `url@tag` for now; it can be added later.
+- One set of commands for themes and plugins: `install <url> [--subdir x]`
+  (the repo's `theme.toml` or `plugin.toml` decides the kind), `install
+  ./dir` for a local plugin, `uninstall <name>`, `update [name]`, `sync`,
+  `search [query]`, `plugin list`. `plugin check` stays. No `plugin add`.
+- Installing a plugin shows url, commit, metadata and one trust warning.
+  Install never edits settings.
+- `update` follows the default branch and refuses a plugin whose `name` or
+  `api` changed. No `url@tag` for now; it can be added later.
 - `themectl sync` clones every pinned theme and plugin on a new machine.
   `doctor` and `set` report missing pinned entries and suggest it; no
   auto-install.
@@ -249,7 +253,7 @@ specs when done. Use `/opsx:explore` to think a topic through first.
   `apply`; `set random --light/--dark`; picker without id), `current`,
   `refresh`, `wallpaper` (picker; `set <file>`, `set --random`, `list`),
   `doctor`, `cache clear`, `completions <shell>`.
-- Step 7: `install`, `uninstall`, `update`, `sync`, `plugin add/remove/list`
+- Step 7: `install`, `uninstall`, `update`, `sync`, `search`, `plugin list`
   (all share `themectl.lock`). Step 8: `auto`, `schedule ...`.
 
 ### Roadmap
