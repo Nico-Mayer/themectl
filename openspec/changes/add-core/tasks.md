@@ -30,8 +30,8 @@
 
 ## 6. Builtins
 
-- [ ] 6.1 `system-appearance` target: read current mode, write only when different, macOS `osascript`, Windows registry values and broadcast, `reset` does nothing; verify script text, registry values and the unchanged decision with unit tests, then manually on macOS and Windows
-- [ ] 6.2 `wallpaper` target: supported only with `ctx.wallpaper`, read current picture, set only when different, macOS `osascript`, Windows `SystemParametersInfoW`, outcome names the file, `reset` does nothing; verify supports and unchanged logic with unit tests, then manually on macOS and Windows
+- [x] 6.1 `system-appearance` target: read current mode, write only when different, macOS `osascript`, Windows registry values and broadcast, `reset` does nothing; verify script text, registry values and the unchanged decision with unit tests, then manually on macOS and Windows
+- [x] 6.2 `wallpaper` target: supported only with `ctx.wallpaper`, read current picture, set only when different, macOS `osascript`, Windows `SystemParametersInfoW`, outcome names the file, `reset` does nothing; verify supports and unchanged logic with unit tests, then manually on macOS and Windows
 - [x] 6.3 Verify both builtins are silent on Linux with a `run_all` test filtered by platform
 
 ## 7. Applying and generated files
