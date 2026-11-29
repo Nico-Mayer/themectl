@@ -212,17 +212,13 @@ fn path_var() -> String {
     std::env::var("PATH").unwrap_or_default()
 }
 
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-fn home() -> anyhow::Result<PathBuf> {
-    etcetera::home_dir().context("cannot find the home folder")
-}
-
 #[cfg(target_os = "macos")]
 mod os {
     use super::*;
 
     fn plist_path() -> anyhow::Result<PathBuf> {
-        Ok(home()?.join(format!("Library/LaunchAgents/{LAUNCHD_LABEL}.plist")))
+        Ok(crate::plugin::api::paths::home()?
+            .join(format!("Library/LaunchAgents/{LAUNCHD_LABEL}.plist")))
     }
 
     fn domain() -> anyhow::Result<String> {

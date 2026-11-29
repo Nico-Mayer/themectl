@@ -236,12 +236,8 @@ pub fn root(dirs: &Dirs, kind: Kind, name: &str, entry: &Entry) -> anyhow::Resul
                 None => dir,
             }
         }
-        Entry::Path { path } => PathBuf::from(paths::expand(path, &home()?)?),
+        Entry::Path { path } => PathBuf::from(paths::expand(path, &paths::home()?)?),
     })
-}
-
-fn home() -> anyhow::Result<PathBuf> {
-    Ok(paths::Paths::detect()?.home)
 }
 
 /// What the lockfile and the data folder disagree on.
@@ -319,7 +315,7 @@ pub fn status(dirs: &Dirs, lock: &Lock) -> Status {
 /// `path` written for the lockfile: absolute, `~` for home, `/` separators.
 pub fn portable_path(path: &Path) -> anyhow::Result<String> {
     let abs = std::path::absolute(path)?;
-    let home = home()?;
+    let home = paths::home()?;
     let shown = match abs.strip_prefix(&home) {
         Ok(rest) => Path::new("~").join(rest),
         Err(_) => abs,
@@ -446,7 +442,7 @@ mod tests {
 
     #[test]
     fn portable_paths_use_home_and_slashes() {
-        let home = home().unwrap();
+        let home = paths::home().unwrap();
         let p = portable_path(&home.join("code").join("mine")).unwrap();
         assert_eq!(p, "~/code/mine");
     }

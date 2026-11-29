@@ -22,6 +22,10 @@ impl Paths {
     }
 }
 
+pub fn home() -> anyhow::Result<PathBuf> {
+    Ok(Paths::detect()?.home)
+}
+
 /// Expands a leading `~`, `$VAR`, `${VAR}` and, on Windows, `%VAR%`.
 pub fn expand(input: &str, home: &std::path::Path) -> anyhow::Result<String> {
     expand_with(input, home, |name| std::env::var(name).ok())
