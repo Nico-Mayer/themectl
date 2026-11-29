@@ -4,6 +4,8 @@ use std::path::Path;
 use anyhow::{Context, bail};
 use serde_json::{Map, Value};
 
+use super::schedule::Schedule;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum PaletteMode {
     #[default]
@@ -11,10 +13,12 @@ pub enum PaletteMode {
     Never,
 }
 
-/// `themectl.toml`: the enable list and one table per plugin or builtin.
+/// `themectl.toml`: the enable list, the schedule and one table per plugin
+/// or builtin.
 #[derive(Debug, Default)]
 pub struct Settings {
     pub plugins: Option<Vec<String>>,
+    pub schedule: Option<Schedule>,
     tables: BTreeMap<String, Map<String, Value>>,
     palette: BTreeMap<String, PaletteMode>,
 }
@@ -44,6 +48,10 @@ impl Settings {
                     settings.plugins = Some(names);
                 }
                 ("plugins", _) => bail!("plugins must be a list of names"),
+                ("schedule", toml::Value::Table(t)) => {
+                    settings.schedule = Some(Schedule::parse(t)?)
+                }
+                ("schedule", _) => bail!("schedule must be a table: [schedule]"),
                 (name, toml::Value::Table(t)) => {
                     let mut map: Map<String, Value> = serde_json::to_value(t)?
                         .as_object()
@@ -100,6 +108,37 @@ mod tests {
         assert!(!s.table("ghostty").contains_key("palette"));
         assert_eq!(s.palette_mode("ghostty"), PaletteMode::Never);
         assert_eq!(s.palette_mode("nvim"), PaletteMode::Fallback);
+    }
+
+    #[test]
+    fn schedule_is_not_a_plugin_table() {
+        let s = Settings::parse(
+            "[schedule]
+light = { at = \"07:00\", theme = \"random\" }
+dark = { at = \"19:00\", theme = \"random\" }
+",
+        )
+        .unwrap();
+        assert!(s.schedule.is_some());
+        assert!(s.table("schedule").is_empty());
+    }
+
+    #[test]
+    fn invalid_schedule_names_file_and_key() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("themectl.toml");
+        std::fs::write(
+            &path,
+            "[schedule.light]
+at = \"7am\"
+",
+        )
+        .unwrap();
+        let msg = format!("{:#}", Settings::load(&path).unwrap_err());
+        assert!(
+            msg.contains("themectl.toml") && msg.contains("schedule.light.at"),
+            "{msg}"
+        );
     }
 
     #[test]

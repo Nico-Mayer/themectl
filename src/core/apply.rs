@@ -132,11 +132,10 @@ pub fn apply(
         input(name, theme, wallpaper.as_deref(), settings, dirs)
     });
 
-    State {
-        theme: Some(theme.id.clone()),
-        wallpaper,
-    }
-    .save(&dirs.state_file())?;
+    let mut state = State::load(&dirs.state_file()).unwrap_or_default();
+    state.theme = Some(theme.id.clone());
+    state.wallpaper = wallpaper;
+    state.save(&dirs.state_file())?;
     Ok(outcomes)
 }
 
@@ -272,5 +271,29 @@ mod tests {
         assert!(matches!(&out[0].1, Outcome::Failed { error } if error == "boom"));
         let state = State::load(&dirs.state_file()).unwrap();
         assert_eq!(state.theme.as_deref(), Some("catppuccin/mocha"));
+    }
+
+    #[test]
+    fn apply_keeps_the_schedule_slot() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dirs = Dirs::under(tmp.path());
+        write_family(&dirs.own_themes(), "catppuccin", &catppuccin());
+        let slot: jiff::Timestamp = "2026-11-29T18:00:00Z".parse().unwrap();
+        State {
+            theme: Some("catppuccin/latte".into()),
+            wallpaper: None,
+            slot_start: Some(slot),
+        }
+        .save(&dirs.state_file())
+        .unwrap();
+        let lock = Lock::default();
+        let settings = Settings::parse("plugins = []").unwrap();
+        let theme = Store::new(&dirs, &lock)
+            .resolve("catppuccin/mocha")
+            .unwrap();
+        apply(&dirs, &settings, &lock, &theme, None).unwrap();
+        let state = State::load(&dirs.state_file()).unwrap();
+        assert_eq!(state.theme.as_deref(), Some("catppuccin/mocha"));
+        assert_eq!(state.slot_start, Some(slot));
     }
 }

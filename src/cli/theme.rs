@@ -72,11 +72,11 @@ impl App {
         })
     }
 
-    fn store(&self) -> Store {
+    pub fn store(&self) -> Store {
         Store::new(&self.dirs, &self.lock)
     }
 
-    fn state(&self) -> anyhow::Result<State> {
+    pub fn state(&self) -> anyhow::Result<State> {
         State::load(&self.dirs.state_file())
     }
 
@@ -105,7 +105,7 @@ impl App {
         })
     }
 
-    fn with_new_wallpaper(&self, theme: &Theme, current: Option<&Path>) -> Option<PathBuf> {
+    pub fn with_new_wallpaper(&self, theme: &Theme, current: Option<&Path>) -> Option<PathBuf> {
         wallpaper::pick(
             &wallpaper::candidates(theme, &self.dirs, &self.store()),
             current,
