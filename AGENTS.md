@@ -74,8 +74,6 @@ specs when done. Use `/opsx:explore` to think a topic through first.
 - User switch per plugin: `palette = "fallback" | "never"`.
 - JS color helpers: `mix`, `lighten`, `darken`, `alpha`, `luminance`.
   Generated files are always named `themectl` so `reset` can remove them.
-- Palette import from Windows Terminal or Ghostty files, early, to keep the
-  required palette cheap for theme authors.
 - Plugin and theme install: `git clone` from an https URL, commit pinned in
   one lockfile, `themectl.lock`.
 - Plugin discovery: a GitHub repo topic.
@@ -227,12 +225,19 @@ specs when done. Use `/opsx:explore` to think a topic through first.
 - `themectl.toml`: `plugins = [...]`, `[<plugin>]` tables, `[schedule]`; the
   core writes the combined schemas.
 - `set random --light/--dark` as in Go.
+- Palette ANSI names: `black` ... `white`, `bright_black` ... `bright_white`.
+- Derived optional colors: `surface` = mix(background, foreground, 0.08),
+  `border` = mix(background, foreground, 0.15), `muted` = mix(foreground,
+  background, 0.4), `comment` = `bright_black`, `selection` =
+  mix(background, accent, 0.25), `cursor` = `foreground`,
+  `accent_foreground` = `background` or `foreground`, whichever contrasts
+  more with `accent`.
+- No palette import for now; authors copy colors by hand. It can be added
+  later.
 
 ### Proposed core defaults, not yet confirmed
 
-1. The core derives missing optional palette colors; palette import from
-   Windows Terminal and Ghostty is a command.
-2. CLI: `list`, `set` (`random --light/--dark`), `current`, `wallpaper`,
+1. CLI: `list`, `set` (`random --light/--dark`), `current`, `wallpaper`,
    `install`/`uninstall`/`update`, `refresh`, `doctor`, `cache clear`.
 
 ### Roadmap
