@@ -1,0 +1,108 @@
+# Writing plugins
+
+themectl itself supports no apps. Every app is a plugin: a small JavaScript
+module that themectl runs when you apply a theme.
+
+A complete example is in [`example-plugin/`](example-plugin/).
+
+## Layout
+
+```
+my-plugin/
+  plugin.toml           # required
+  index.js              # required, an ES module
+  theme.schema.json     # optional: shape of [my-plugin] in themes
+  settings.schema.json  # optional: shape of [my-plugin] in themectl.toml
+```
+
+`index.js` can import `themectl` and other files inside the plugin
+directory. Nothing else can be imported.
+
+## `plugin.toml`
+
+```toml
+name = "my-plugin"        # lowercase letters, digits and dashes
+api = 1                   # plugin API version
+description = "Theme my app"
+version = "0.1.0"         # optional, shown only
+platforms = ["macos", "linux"]  # optional, all by default
+palette = true            # optional: can build a theme from the palette
+```
+
+These names are reserved: `system-appearance`, `wallpaper`, `appearance`,
+`palette`, `plugins`, `schedule`, `wallpaper_sources`, `defaults`,
+`variants`.
+
+## Hooks
+
+`index.js` exports `apply` and optionally `check`, `supports` and `reset`.
+Each hook gets one `ctx` argument.
+
+| Hook | Called | Result |
+| --- | --- | --- |
+| `supports(ctx)` | first | `true` or `false` |
+| `check(ctx)` | when supported | throw to skip with a warning, e.g. app not installed |
+| `apply(ctx)` | after `check` | throw to fail |
+| `reset(ctx)` | when not supported | remove what `apply` wrote |
+
+Without `supports`, a plugin is supported when the theme has a section
+named after the plugin, or when `palette = true`. A user can set
+`palette = "never"` in the plugin's settings to turn the palette fallback
+off.
+
+Every hook must finish within 30 seconds. A failing plugin never stops the
+others.
+
+## `ctx`
+
+| Field | Value |
+| --- | --- |
+| `theme` | `{ family, variant, appearance }` |
+| `section` | the theme's `[my-plugin]` section, or `null` |
+| `palette` | every palette color as `#rrggbb` or `#rrggbbaa` |
+| `settings` | the user's `[my-plugin]` table from `themectl.toml` |
+| `wallpaper` | local path of the chosen wallpaper, or `null` |
+| `platform` | `"macos"`, `"linux"` or `"windows"` |
+
+## The `themectl` module
+
+```js
+import { paths, fs, edit, exec, which, asset, color, log } from "themectl";
+```
+
+- `paths.home`, `paths.config`, `paths.data`, `paths.cache` and
+  `paths.expand("~/.config/x")`.
+- `fs.read`, `fs.write`, `fs.remove`, `fs.exists`. Writes are atomic, keep
+  symlinks and permissions, and skip files whose content is unchanged.
+- `edit.toml(path, changes)` and `edit.jsonc(path, changes)` change only the
+  given keys and keep comments and formatting. Objects merge into tables,
+  `edit.replace({...})` replaces a whole table, `null` deletes a key.
+- `exec(cmd, args, { timeout })` runs a program without a shell and returns
+  `{ code, stdout, stderr }`. `timeout` is in milliseconds (default 10000).
+  `which(name)` returns a program's path or `null`.
+- `asset(src)` returns a local path for a file in the plugin directory or an
+  `https://` URL, which is downloaded once and cached.
+- `color.mix`, `color.lighten`, `color.darken`, `color.alpha` and
+  `color.luminance` work on `#rrggbb` and `#rrggbbaa` strings.
+- `log.debug`, `log.info` and `log.warn` print messages tagged with the
+  plugin name.
+
+Paths given to `fs` and `edit` may start with `~` or a variable such as
+`$HOME`. `fs`, `edit`, `exec` and `asset` work only inside hooks, not while
+`index.js` loads.
+
+Name generated files `themectl` so `reset` can find and remove them.
+
+## Types
+
+themectl writes `themectl.d.ts` into its config directory. Point your editor
+at it for completion, for example with a `jsconfig.json` that includes it.
+
+## Checking a plugin
+
+```sh
+themectl plugin check ./my-plugin
+```
+
+This validates the layout, `plugin.toml`, the schema files and the exported
+hooks. It loads `index.js` but runs no hook.
