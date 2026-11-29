@@ -86,6 +86,12 @@ import { paths, fs, edit, exec, which, asset, color, log } from "themectl";
   `paths.expand("~/.config/x")`.
 - `fs.read`, `fs.write`, `fs.remove`, `fs.exists`. Writes are atomic, keep
   symlinks and permissions, and skip files whose content is unchanged.
+- `fs.touch(path)` sets a file's modified time to now without changing it,
+  for apps that reload when their config changes. On Windows a symlink's
+  own time changes, not its target's (Windows Terminal only notices that);
+  on macOS and Linux the target's. A missing file is ignored. It is newer
+  than the first API version, so check `typeof fs.touch === "function"`
+  first.
 - `edit.toml(path, changes)` and `edit.jsonc(path, changes)` change only the
   given keys and keep comments and formatting. Objects merge into tables,
   `edit.replace({...})` replaces a whole table, `null` deletes a key.

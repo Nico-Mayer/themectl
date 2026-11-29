@@ -391,6 +391,32 @@ fn example_plugin_end_to_end() {
 }
 
 #[test]
+fn touch_alone_is_unchanged() {
+    let home = tempfile::tempdir().unwrap();
+    let file = home.path().join("settings.json");
+    std::fs::write(&file, "{}").unwrap();
+    let dir = plugin(
+        "a",
+        "import { fs } from 'themectl';
+         export function apply(ctx) {
+           if (typeof fs.touch !== 'function') throw new Error('no fs.touch');
+           fs.touch(ctx.settings.file);
+           fs.touch(ctx.settings.file + '.missing');
+         }",
+        &[],
+    );
+    let targets = vec![open(dir.path())];
+    let out = run_all(&targets, &RunOptions::default(), |_| Input {
+        ctx: ctx_with(serde_json::json!({ "file": file.display().to_string() })),
+        palette_never: false,
+        env: Env::default(),
+    });
+    assert_eq!(out[0].1, Outcome::Unchanged, "{out:?}");
+    assert_eq!(std::fs::read(&file).unwrap(), b"{}");
+    assert!(!home.path().join("settings.json.missing").exists());
+}
+
+#[test]
 fn infinite_exec_timeout_does_not_crash() {
     let dir = plugin(
         "a",

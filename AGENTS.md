@@ -183,7 +183,8 @@ specs when done. Use `/opsx:explore` to think a topic through first.
 - Plugins import from `themectl`: `paths`, `fs`, `edit`, `exec`, `which`,
   `asset`, `color`, `log`.
 - `paths`: `home`, `config`, `data`, `cache` per OS, and `expand()`.
-- `fs`: `read`, `write`, `remove`, `exists`. `write` creates parent dirs,
+- `fs`: `read`, `write`, `remove`, `exists`, `touch` (modified time only;
+  on Windows a symlink's own time). `write` creates parent dirs,
   writes atomically, keeps symlinks and permissions and skips unchanged
   files. Changed files are those that differ at hook end.
 - `edit.toml(path, obj)` and `edit.jsonc(path, obj)` keep comments and

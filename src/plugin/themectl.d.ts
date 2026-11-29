@@ -60,6 +60,12 @@ declare module "themectl" {
     write(path: string, content: string): void;
     remove(path: string): void;
     exists(path: string): boolean;
+    /**
+     * Sets the modified time to now without changing content; a missing path is
+     * ignored. On Windows a symlink's own time changes, elsewhere its target's.
+     * Feature-detect with `typeof fs.touch === "function"`.
+     */
+    touch(path: string): void;
   };
 
   /** Keeps comments, formatting and line endings. Only usable inside hooks. */
