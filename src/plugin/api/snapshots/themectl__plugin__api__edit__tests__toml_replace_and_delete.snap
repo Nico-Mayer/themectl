@@ -1,0 +1,6 @@
+---
+source: src/plugin/api/edit.rs
+expression: out
+---
+[colors]
+a = 1

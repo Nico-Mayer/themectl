@@ -1,0 +1,9 @@
+---
+source: tests/plugin_check.rs
+expression: out
+---
+Plugin at <dir> has 4 problems:
+  - theme.schema.json is not valid JSON: key must be a string at line 1 column 3
+  - name "Ghostty_Theme" is not allowed: use lowercase letters, digits and dashes, starting with a letter or digit (^[a-z0-9][a-z0-9-]*$)
+  - index.js does not export an apply function
+  - index.js exports reset, but it is not a function

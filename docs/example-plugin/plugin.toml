@@ -1,0 +1,4 @@
+name = "example-terminal"
+api = 1
+description = "Example: theme a terminal from the theme or its palette"
+palette = true

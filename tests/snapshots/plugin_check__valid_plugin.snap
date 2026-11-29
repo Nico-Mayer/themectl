@@ -1,0 +1,5 @@
+---
+source: tests/plugin_check.rs
+expression: out
+---
+Plugin "ghostty" (<dir>) is valid.

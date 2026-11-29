@@ -1,0 +1,12 @@
+---
+source: src/plugin/api/edit.rs
+expression: out
+---
+{
+  // editor
+  "editor.fontSize": 14,
+  "workbench.colorCustomizations": {
+    "old.key": "#123456", // previous theme
+  },
+  "workbench.colorTheme": "themectl",
+}
