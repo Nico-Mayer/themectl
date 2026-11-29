@@ -338,7 +338,7 @@ mod tests {
         lock.themes.insert(
             "nord".into(),
             Entry::Git {
-                url: "https://github.com/Themectl-Themes/nord".into(),
+                url: "https://github.com/themectl/nord".into(),
                 subdir: None,
                 commit: SHA.into(),
             },

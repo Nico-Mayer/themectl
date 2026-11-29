@@ -42,7 +42,7 @@ fn installs_a_theme() {
 #[test]
 fn theme_name_from_url() {
     assert_eq!(
-        name_from_url("https://github.com/Themectl-Themes/Nord.git"),
+        name_from_url("https://github.com/themectl/Nord.git"),
         "nord"
     );
     assert_eq!(

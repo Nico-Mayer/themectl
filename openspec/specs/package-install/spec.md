@@ -11,7 +11,7 @@ Defines how themes and plugins are installed from git, pinned in
 `themectl.lock` in the config root SHALL list themes under `[themes.<name>]` and plugins under `[plugins.<name>]`. A git entry SHALL hold `url`, `commit` (the full lowercase hash) and optionally `subdir` (plugins only); a local plugin SHALL hold `path` as an absolute path, written with `~` for the home folder. A missing lockfile SHALL mean nothing is installed. It is the only source of truth for cloned themes and plugins.
 
 #### Scenario: Entry after install
-- **WHEN** a theme is installed from `https://github.com/Themectl-Themes/nord`
+- **WHEN** a theme is installed from `https://github.com/themectl/nord`
 - **THEN** `themectl.lock` has `[themes.nord]` with that url and the full commit hash
 
 #### Scenario: Same name, different kinds
@@ -48,7 +48,7 @@ themectl SHALL run git in a clone folder only when that folder contains `.git`, 
 `themectl install <url>` SHALL fetch the default branch into a temporary folder in the data folder, decide the kind from `theme.toml` (theme) or `plugin.toml` (plugin), pin the fetched commit, move the folder to `<data>/themes/<name>` or `<data>/plugins/<name>`, and write the lock entry. Both files or neither SHALL be an error. It SHALL NOT edit `themectl.toml`.
 
 #### Scenario: Theme installed
-- **WHEN** the user runs `themectl install https://github.com/Themectl-Themes/nord`
+- **WHEN** the user runs `themectl install https://github.com/themectl/nord`
 - **THEN** `<data>/themes/nord` holds the clone, `nord/dark` resolves, and the output names the theme and short commit and suggests `themectl set nord/<variant>`
 
 #### Scenario: Not a theme or plugin
