@@ -1,0 +1,9 @@
+---
+source: src/cli/install.rs
+expression: trust_text(&info)
+---
+Plugin ghostty 1.0.0
+  Ghostty terminal
+  from https://github.com/x/ghostty (3f2a9c1)
+  platforms: macos, linux
+Plugins run code with your user's rights. Only install plugins you trust.

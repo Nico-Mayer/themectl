@@ -56,6 +56,14 @@ impl Target for JsPlugin {
     }
 }
 
+/// A target that only reports `error` when it runs.
+pub fn broken(name: &str, error: String) -> Box<dyn Target> {
+    Box::new(Broken {
+        name: name.to_string(),
+        error,
+    })
+}
+
 struct Broken {
     name: String,
     error: String,

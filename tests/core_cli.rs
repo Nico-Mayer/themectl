@@ -31,7 +31,28 @@ impl Env {
             std::fs::copy(example.join(file), plugin.join(file)).unwrap();
         }
         env.settings("");
+        env.lock(&[]);
         env
+    }
+
+    /// Writes `themectl.lock` with the example plugin, the given plugins
+    /// (folders in the data folder) and the given cloned themes.
+    fn lock(&self, entries: &[(&str, &str)]) {
+        let mut text = String::new();
+        let git = |kind: &str, name: &str| {
+            format!(
+                "[{kind}.{name}]
+url = \"https://example.com/{name}\"
+commit = \"0123456789abcdef0123456789abcdef01234567\"
+
+"
+            )
+        };
+        text += &git("plugins", "example-terminal");
+        for (kind, name) in entries {
+            text += &git(kind, name);
+        }
+        std::fs::write(self.config().join("themectl.lock"), text).unwrap();
     }
 
     fn config(&self) -> PathBuf {
@@ -169,6 +190,7 @@ fn partial_failure_exits_1() {
     )
     .unwrap();
     env.settings(", \"bad\", \"nope\"");
+    env.lock(&[("plugins", "bad")]);
     let (ok, out, err) = env.cmd(&["set", "catppuccin/mocha"]);
     assert!(!ok);
     assert!(out.contains("bad               failed: boom"), "{out}");
@@ -243,6 +265,7 @@ fn doctor_reports_plugins() {
     )
     .unwrap();
     env.settings(", \"sick\"");
+    env.lock(&[("plugins", "sick"), ("themes", "catppuccin")]);
 
     let (ok, out, _) = env.cmd(&["doctor"]);
     assert!(ok, "{out}");
@@ -302,4 +325,36 @@ fn completions_fish() {
     let env = Env::new();
     let (ok, out, _) = env.cmd(&["completions", "fish"]);
     assert!(ok && out.contains("complete -c themectl"), "{out}");
+}
+
+#[test]
+fn set_warns_about_missing_lock_entries() {
+    let env = Env::new();
+    env.lock(&[("plugins", "ghost"), ("themes", "nord")]);
+    let lock = env.config().join("themectl.lock");
+    let mut text = std::fs::read_to_string(&lock).unwrap();
+    text += "[plugins.mine]\npath = \"~/no/such/plugin\"\n";
+    std::fs::write(&lock, text).unwrap();
+
+    let (ok, out, err) = env.cmd(&["set", "catppuccin/mocha"]);
+    assert!(ok, "{out}{err}");
+    assert_eq!(err.matches("themectl sync").count(), 1, "{err}");
+    assert!(
+        err.contains("plugin ghost") && err.contains("theme nord"),
+        "{err}"
+    );
+    let local = err.lines().find(|l| l.contains("mine")).unwrap();
+    assert!(!local.contains("sync"), "{err}");
+}
+
+#[test]
+fn broken_lockfile_stops_commands() {
+    let env = Env::new();
+    std::fs::write(env.config().join("themectl.lock"), "<<<<<<< HEAD\n").unwrap();
+    for args in [&["set", "catppuccin/mocha"][..], &["list"]] {
+        let (ok, _, err) = env.cmd(args);
+        assert!(!ok && err.contains("themectl.lock"), "{err}");
+    }
+    let (ok, out, _) = env.cmd(&["doctor"]);
+    assert!(!ok && out.contains("Lockfile       error"), "{out}");
 }

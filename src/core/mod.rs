@@ -1,5 +1,8 @@
 pub mod apply;
 pub mod dirs;
+pub mod git;
+pub mod install;
+pub mod lock;
 pub mod palette;
 pub mod schema;
 pub mod settings;

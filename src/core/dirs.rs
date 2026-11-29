@@ -47,6 +47,10 @@ impl Dirs {
         self.config.join("themectl.toml")
     }
 
+    pub fn lock_file(&self) -> PathBuf {
+        self.config.join("themectl.lock")
+    }
+
     pub fn state_file(&self) -> PathBuf {
         self.data.join("state.toml")
     }
@@ -68,10 +72,6 @@ impl Dirs {
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(false),
             Err(e) => Err(e).with_context(|| format!("cannot remove {}", assets.display())),
         }
-    }
-
-    pub fn theme_roots(&self) -> [PathBuf; 2] {
-        [self.own_themes(), self.cloned_themes()]
     }
 
     #[cfg(test)]

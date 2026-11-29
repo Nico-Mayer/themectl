@@ -4,6 +4,8 @@ use serde::Serialize;
 
 use crate::core::apply::{self, Targets};
 use crate::core::dirs::Dirs;
+use crate::core::git;
+use crate::core::lock::{self, Entry, Lock};
 use crate::core::settings::Settings;
 use crate::core::state::State;
 use crate::core::store::Store;
@@ -16,8 +18,13 @@ struct Report {
     data_folder: String,
     current_theme: Option<String>,
     settings_error: Option<String>,
+    lock_error: Option<String>,
     theme_error: Option<String>,
     duplicate_families: Vec<String>,
+    not_installed: Vec<String>,
+    missing_local_plugins: Vec<String>,
+    behind_lock: Vec<String>,
+    folders_without_lock_entry: Vec<String>,
     targets: Vec<TargetReport>,
 }
 
@@ -36,7 +43,9 @@ struct TargetReport {
 pub fn doctor(json: bool) -> anyhow::Result<ExitCode> {
     let dirs = Dirs::detect()?;
     let report = build(&dirs);
-    let failed = report.settings_error.is_some() || report.theme_error.is_some();
+    let failed = report.settings_error.is_some()
+        || report.lock_error.is_some()
+        || report.theme_error.is_some();
     if json {
         println!("{}", serde_json::to_string_pretty(&report)?);
     } else {
@@ -54,7 +63,23 @@ fn build(dirs: &Dirs) -> Report {
         Ok(s) => (s, None),
         Err(e) => (Settings::default(), Some(format!("{e:#}"))),
     };
-    let store = Store::new(dirs);
+    let (lock, lock_error) = match Lock::load(&dirs.lock_file()) {
+        Ok(l) => (l, None),
+        Err(e) => (Lock::default(), Some(format!("{e:#}"))),
+    };
+    let status = lock::status(dirs, &lock);
+    let behind_lock = lock
+        .entries()
+        .filter_map(|(kind, name, entry)| match entry {
+            Entry::Git { commit, .. } => {
+                let dir = lock::clone_dir(dirs, kind, name);
+                let head = git::head(&dir).ok()?;
+                (head != *commit).then(|| format!("{kind} {name}"))
+            }
+            Entry::Path { .. } => None,
+        })
+        .collect();
+    let store = Store::new(dirs, &lock);
     let state = State::load(&dirs.state_file()).unwrap_or_default();
     let (theme, theme_error) = match state.theme.as_deref().map(|id| store.resolve(id)) {
         Some(Ok(t)) => (Some(t), None),
@@ -64,7 +89,7 @@ fn build(dirs: &Dirs) -> Report {
 
     let Targets {
         targets, sources, ..
-    } = apply::targets(dirs);
+    } = apply::targets(dirs, &lock);
     let opts = RunOptions {
         enabled: settings.plugins.as_deref(),
     };
@@ -102,8 +127,25 @@ fn build(dirs: &Dirs) -> Report {
         data_folder: dirs.data.display().to_string(),
         current_theme: state.theme,
         settings_error,
+        lock_error,
         theme_error,
         duplicate_families: store.duplicates(),
+        not_installed: status
+            .missing_git
+            .iter()
+            .map(|(k, n)| format!("{k} {n}"))
+            .collect(),
+        missing_local_plugins: status
+            .missing_path
+            .iter()
+            .map(|(n, p)| format!("{n} ({p})"))
+            .collect(),
+        behind_lock,
+        folders_without_lock_entry: status
+            .orphans
+            .iter()
+            .map(|p| p.display().to_string())
+            .collect(),
         targets: reports,
     }
 }
@@ -121,6 +163,10 @@ fn print(r: &Report) {
         Some(e) => println!("Settings       error: {e}"),
         None => println!("Settings       ok"),
     }
+    match &r.lock_error {
+        Some(e) => println!("Lockfile       error: {e}"),
+        None => println!("Lockfile       ok"),
+    }
     if let Some(e) = &r.theme_error {
         println!("Theme          error: {e}");
     }
@@ -128,6 +174,24 @@ fn print(r: &Report) {
         println!(
             "Warning: theme family {name} exists in both theme folders; the one in the config folder is used"
         );
+    }
+    if !r.not_installed.is_empty() {
+        println!(
+            "Warning: not installed on this machine: {}; run `themectl sync`",
+            r.not_installed.join(", ")
+        );
+    }
+    if !r.behind_lock.is_empty() {
+        println!(
+            "Warning: not at the commit in themectl.lock: {}; run `themectl sync`",
+            r.behind_lock.join(", ")
+        );
+    }
+    for p in &r.missing_local_plugins {
+        println!("Warning: local plugin is missing: {p}");
+    }
+    for p in &r.folders_without_lock_entry {
+        println!("Warning: {p} has no entry in themectl.lock and is not loaded");
     }
     println!();
     if r.current_theme.is_none() || r.theme_error.is_some() {

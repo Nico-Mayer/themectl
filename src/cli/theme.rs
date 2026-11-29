@@ -8,6 +8,7 @@ use serde::Serialize;
 use super::output;
 use crate::core::apply;
 use crate::core::dirs::Dirs;
+use crate::core::lock::Lock;
 use crate::core::settings::Settings;
 use crate::core::state::State;
 use crate::core::store::{Appearance, Store, Theme};
@@ -54,6 +55,7 @@ pub enum WallpaperCommand {
 pub struct App {
     pub dirs: Dirs,
     pub settings: Settings,
+    pub lock: Lock,
     pub verbose: bool,
 }
 
@@ -61,15 +63,17 @@ impl App {
     pub fn load(verbose: bool) -> anyhow::Result<Self> {
         let dirs = Dirs::detect()?;
         let settings = Settings::load(&dirs.settings_file())?;
+        let lock = Lock::load(&dirs.lock_file())?;
         Ok(Self {
             dirs,
             settings,
+            lock,
             verbose,
         })
     }
 
     fn store(&self) -> Store {
-        Store::new(&self.dirs)
+        Store::new(&self.dirs, &self.lock)
     }
 
     fn state(&self) -> anyhow::Result<State> {
@@ -86,7 +90,7 @@ impl App {
     }
 
     fn run(&self, theme: &Theme, wallpaper: Option<PathBuf>) -> anyhow::Result<ExitCode> {
-        let outcomes = apply::apply(&self.dirs, &self.settings, theme, wallpaper)?;
+        let outcomes = apply::apply(&self.dirs, &self.settings, &self.lock, theme, wallpaper)?;
         println!("Applied {}.", theme.id);
         if outcomes.is_empty() {
             println!("No plugin ran; run `themectl doctor` to see which ones are enabled.");
@@ -102,7 +106,10 @@ impl App {
     }
 
     fn with_new_wallpaper(&self, theme: &Theme, current: Option<&Path>) -> Option<PathBuf> {
-        wallpaper::pick(&wallpaper::candidates(theme, &self.dirs), current)
+        wallpaper::pick(
+            &wallpaper::candidates(theme, &self.dirs, &self.store()),
+            current,
+        )
     }
 }
 
@@ -223,7 +230,7 @@ pub fn wallpaper(app: &App, cmd: Option<WallpaperCommand>) -> anyhow::Result<Exi
                 Some(id) => app.store().resolve(&id)?,
                 None => app.current()?.1,
             };
-            for path in wallpaper::candidates(&theme, &app.dirs) {
+            for path in wallpaper::candidates(&theme, &app.dirs, &app.store()) {
                 println!("{}", path.display());
             }
             Ok(ExitCode::SUCCESS)
@@ -255,7 +262,7 @@ pub fn wallpaper(app: &App, cmd: Option<WallpaperCommand>) -> anyhow::Result<Exi
                 );
             }
             let (_, theme) = app.current()?;
-            let candidates = wallpaper::candidates(&theme, &app.dirs);
+            let candidates = wallpaper::candidates(&theme, &app.dirs, &app.store());
             if candidates.is_empty() {
                 bail!(
                     "theme {} has no wallpapers; run `themectl wallpaper set <file>` to use your own",

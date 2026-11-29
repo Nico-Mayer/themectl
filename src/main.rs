@@ -67,6 +67,53 @@ enum Command {
         /// Shell to generate completions for
         shell: clap_complete::Shell,
     },
+    /// Install a theme or plugin from an https:// git url, or a local plugin folder
+    Install {
+        /// Git url or plugin folder
+        source: String,
+        /// Folder inside the repository that holds the plugin
+        #[arg(long)]
+        subdir: Option<String>,
+        /// Name for a theme family (default: the repository name)
+        #[arg(long)]
+        name: Option<String>,
+        /// Install a plugin without asking
+        #[arg(long, short)]
+        yes: bool,
+    },
+    /// Remove an installed theme or plugin
+    Uninstall {
+        /// Theme family or plugin name
+        name: String,
+        /// Only look at themes
+        #[arg(long, conflicts_with = "plugin")]
+        theme: bool,
+        /// Only look at plugins
+        #[arg(long)]
+        plugin: bool,
+        /// Discard local changes in the clone without asking
+        #[arg(long, short)]
+        yes: bool,
+    },
+    /// Update installed themes and plugins to the newest commit
+    Update {
+        /// Only this theme or plugin
+        name: Option<String>,
+        /// Discard local changes in clones without asking
+        #[arg(long, short)]
+        yes: bool,
+    },
+    /// Install everything pinned in themectl.lock, for example on a new machine
+    Sync {
+        /// Discard local changes in clones without asking
+        #[arg(long, short)]
+        yes: bool,
+    },
+    /// Find themes and plugins on GitHub
+    Search {
+        /// Words to search for
+        query: Option<String>,
+    },
     /// Work with plugins
     #[command(subcommand)]
     Plugin(cli::plugin::PluginCommand),
@@ -117,6 +164,28 @@ fn run(cli: Cli) -> anyhow::Result<ExitCode> {
             );
             Ok(ExitCode::SUCCESS)
         }
+        Command::Install {
+            source,
+            subdir,
+            name,
+            yes,
+        } => cli::install::install(&source, subdir.as_deref(), name.as_deref(), yes),
+        Command::Uninstall {
+            name,
+            theme,
+            plugin,
+            yes,
+        } => {
+            let kind = match (theme, plugin) {
+                (true, _) => Some(core::lock::Kind::Theme),
+                (_, true) => Some(core::lock::Kind::Plugin),
+                _ => None,
+            };
+            cli::install::uninstall(&name, kind, yes)
+        }
+        Command::Update { name, yes } => cli::install::update(name.as_deref(), yes),
+        Command::Sync { yes } => cli::install::sync(yes),
+        Command::Search { query } => cli::search::search(query),
         Command::Plugin(cmd) => cli::plugin::run(cmd),
     }
 }
