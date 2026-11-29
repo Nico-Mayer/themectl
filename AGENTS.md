@@ -82,7 +82,9 @@ specs when done. Use `/opsx:explore` to think a topic through first.
 - Crates: `clap` + `clap_complete`, `demand` (prompts), `anyhow`,
   `thiserror`, `tracing`, `tracing-subscriber`, `serde`, `toml`,
   `toml_edit`, `jsonc-parser` (`cst`), `rquickjs` 0.15, `ureq`,
-  `etcetera`, `which`, `sha2` (asset cache keys), `schemars`. Dev:
+  `etcetera`, `which`, `sha2` (asset cache keys), `fastrand`,
+  `windows-sys` (Windows only). Schemas are built by hand with
+  `serde_json`, not `schemars`, because they combine plugin files. Dev:
   `insta`, `tempfile`, `assert_cmd`. Git runs through the `git` binary.
 - Release: `svu` + `cargo-release` + `dist` (shell and PowerShell
   installers). First Rust release is `1.0.0` via `mise run release major`.
@@ -209,7 +211,8 @@ specs when done. Use `/opsx:explore` to think a topic through first.
 - Theme format as in Go: `themes/<family>/theme.toml` with `[defaults]` and
   `[variants.<v>]`; `appearance` required. The core knows only
   `appearance`, `wallpaper_sources` and `palette`; other tables belong to
-  plugins and are checked against their `theme.schema.json`. Existing Go
+  plugins. Editors check them through the generated schema; the core does
+  not validate them at runtime. Existing Go
   theme folders keep working; no more `current/` folder or per-app path
   settings.
 - Own `themes/` and cloned themes can clash: `install` refuses a family
@@ -218,7 +221,8 @@ specs when done. Use `/opsx:explore` to think a topic through first.
 - The current theme lives in the per-machine state file.
 - Wallpapers: candidates come from the variant's `wallpaper/` (always,
   whole), the family's `wallpaper/` (always included now) and
-  `wallpaper_sources` (theme ids or `shared_wallpapers/<name>`). In the
+  `wallpaper_sources` (an entry with a slash is a theme id `family/variant`,
+  a plain name is `shared_wallpapers/<name>`). In the
   family folder and in sources, top-level files fit every variant; files in
   `light/` or `dark/` only fit variants with that `appearance`. The random
   pick skips the current wallpaper. The core picks, then hands the path on.
@@ -232,6 +236,10 @@ specs when done. Use `/opsx:explore` to think a topic through first.
   mix(background, accent, 0.25), `cursor` = `foreground`,
   `accent_foreground` = `background` or `foreground`, whichever contrasts
   more with `accent`.
+- Unknown palette keys warn, not fail. The appearance check warns when the
+  background luminance is on the wrong side of 0.18.
+- Builtins read the current OS value first and write only when it
+  differs; their `reset` does nothing.
 - No palette import for now; authors copy colors by hand. It can be added
   later.
 - Core CLI (step 5): `list` (`ls`, `--light`/`--dark`), `set <id>` (`use`,
