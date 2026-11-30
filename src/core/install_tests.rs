@@ -15,6 +15,34 @@ fn yes(_: &PluginInfo) -> anyhow::Result<bool> {
     Ok(true)
 }
 
+fn no_wait(_: &str, work: &mut (dyn FnMut() + Send)) {
+    work()
+}
+
+fn install(
+    dirs: &Dirs,
+    lock: &mut Lock,
+    source: &str,
+    subdir: Option<&str>,
+    name: Option<&str>,
+    trust: Trust,
+) -> anyhow::Result<Option<Installed>> {
+    super::install(dirs, lock, source, subdir, name, trust, &no_wait)
+}
+
+fn update(
+    dirs: &Dirs,
+    lock: &mut Lock,
+    only: Option<&str>,
+    confirm: ConfirmDiscard,
+) -> anyhow::Result<Vec<Report>> {
+    super::update(dirs, lock, only, confirm, &no_wait, &mut |_| {})
+}
+
+fn sync(dirs: &Dirs, lock: &Lock, confirm: ConfirmDiscard) -> anyhow::Result<Vec<Report>> {
+    super::sync(dirs, lock, confirm, &no_wait, &mut |_| {})
+}
+
 fn theme_remote() -> Remote {
     Remote::new(&[("theme.toml", &catppuccin())])
 }
@@ -421,5 +449,51 @@ fn update_and_sync_refuse_folders_without_git() {
     assert!(
         status.contains("dotfile") && !status.contains("HEAD"),
         "{status}"
+    );
+}
+
+#[test]
+fn update_and_sync_report_each_entry_and_wait_only_for_the_network() {
+    let (_tmp, dirs, mut lock) = setup();
+    let remote = theme_remote();
+    install(&dirs, &mut lock, &remote.url(), None, Some("a"), &mut yes).unwrap();
+    install(&dirs, &mut lock, &remote.url(), None, Some("b"), &mut yes).unwrap();
+    let new = remote.commit(&[("README.md", "x")]);
+    std::fs::write(dirs.cloned_themes().join("b/notes.txt"), "mine").unwrap();
+
+    let titles = std::cell::RefCell::new(Vec::new());
+    let wait = |title: &str, work: &mut (dyn FnMut() + Send)| {
+        titles.borrow_mut().push(title.to_string());
+        work()
+    };
+    let lock_file = dirs.lock_file();
+    let mut seen = Vec::new();
+    let mut on_report = |r: &Report| {
+        let on_disk = Lock::load(&lock_file).unwrap();
+        let Entry::Git { commit, .. } = &on_disk.themes[&r.name] else {
+            panic!("{} is a git entry", r.name);
+        };
+        seen.push((r.name.clone(), commit.clone()));
+    };
+    let reports = super::update(&dirs, &mut lock, None, &mut never, &wait, &mut on_report).unwrap();
+    assert_eq!(reports.len(), 2);
+    assert_eq!(seen.len(), 2);
+    assert_eq!(*titles.borrow(), ["Checking theme a"]);
+    assert_eq!(seen[0], ("a".to_string(), new.clone()));
+    assert_eq!(seen[1].0, "b");
+    assert_ne!(seen[1].1, new);
+
+    titles.borrow_mut().clear();
+    let other = tempfile::tempdir().unwrap();
+    let machine = Dirs::under(other.path());
+    let mut names = Vec::new();
+    super::sync(&machine, &lock, &mut never, &wait, &mut |r| {
+        names.push(r.name.clone())
+    })
+    .unwrap();
+    assert_eq!(names, ["a", "b"]);
+    assert_eq!(
+        *titles.borrow(),
+        ["Installing theme a", "Installing theme b"]
     );
 }

@@ -227,7 +227,7 @@ fn init_logging(verbose: u8, auto: bool) {
     };
     let filter = EnvFilter::try_from_env("THEMECTL_LOG").unwrap_or_else(|_| EnvFilter::new(level));
     let stderr = fmt::layer()
-        .with_writer(std::io::stderr)
+        .with_writer(|| cli::feedback::LogWriter)
         .with_target(false)
         .without_time()
         .with_filter(filter);

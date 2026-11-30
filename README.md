@@ -94,6 +94,9 @@ Folders in the data folder without an entry in `themectl.lock` are not
 loaded; `themectl doctor` lists them. `file://` urls work too, but only on
 the machine that has that path.
 
+Slow steps, such as a download, show a spinner. It is drawn on stderr and
+only in a terminal, so the output that scripts read does not change.
+
 To find themes and plugins, `themectl search` lists GitHub repositories
 with the topic `themectl-theme` or `themectl-plugin`. Set `GITHUB_TOKEN` if
 GitHub limits your searches. To write your own theme family, see
