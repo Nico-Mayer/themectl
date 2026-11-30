@@ -8,7 +8,7 @@
 ## 2. Stall limit for git network calls
 
 - [x] 2.1 In `src/core/git.rs`, pass `-c http.lowSpeedLimit=1 -c http.lowSpeedTime=120` to the `git fetch` call, with the seconds as a constant and an inner function that takes them. The error text still names `fetch` and the url. Verify the existing git and install tests pass.
-- [ ] 2.2 Add a test with a `TcpListener` on `127.0.0.1` that never answers, fetched over `http://` with a 2 s limit: it fails within a few seconds, the message names the url, a second fetch into the same clone from a working remote succeeds, and the clone folder can be removed. Verify on Ubuntu, macOS and Windows in CI.
+- [x] 2.2 Add a test with a `TcpListener` on `127.0.0.1` that never answers, fetched over `http://` with a 2 s limit: it fails within a few seconds, the message names the url, a second fetch into the same clone from a working remote succeeds, and the clone folder can be removed. Verify on Ubuntu, macOS and Windows in CI.
 
 ## 3. Parallel update and sync
 
@@ -23,8 +23,8 @@
 ## 4. Integration checks
 
 - [x] 4.1 Run `mise run check` and verify it passes locally.
-- [ ] 4.2 Manual check with several installed entries: time `themectl update` before and after the change, confirm one spinner with the entry count, result lines in lock order, and unchanged output with stderr redirected (`themectl update 2> err.txt` writes no control characters).
-- [ ] 4.3 Manual check of Ctrl-C during the parallel fetch on Windows: the command stops, no `git` process stays, and the next `themectl update` starts at once.
+- [x] 4.2 Manual check with several installed entries: time `themectl update` before and after the change, confirm one spinner with the entry count, result lines in lock order, and unchanged output with stderr redirected (`themectl update 2> err.txt` writes no control characters).
+- [x] 4.3 Manual check of Ctrl-C during the parallel fetch on Windows: the command stops, no `git` process stays, and the next `themectl update` starts at once.
 - [x] 4.4 Run `openspec validate parallel-update-sync --strict` and verify it passes.
 
 ## Workflow follow-up
