@@ -106,7 +106,7 @@ pub fn settings_schema(plugins: &[PluginSchemas], builtins: &[&str]) -> Value {
     props.insert(
         "schedule".into(),
         json!({
-            "description": "Switch between a light and a dark theme by time of day; run `themectl schedule install`",
+            "description": "Switch between a light and a dark theme by time of day; run `themectl schedule enable`",
             "type": "object",
             "properties": { "light": slot("light"), "dark": slot("dark") },
             "required": ["light", "dark"],

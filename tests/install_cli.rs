@@ -185,6 +185,15 @@ fn theme_and_plugin_from_git() {
     assert!(ok, "{out}{err}");
     assert!(err.contains("current theme"), "{err}");
     assert!(!env.data().join("themes/nord").exists());
+
+    let (ok, list, _) = env.cmd(&["plugin", "list"]);
+    let (_, ls, _) = env.cmd(&["plugin", "ls"]);
+    assert!(ok && list.contains("writer"), "{list}");
+    assert_eq!(ls, list);
+
+    let (ok, out, err) = env.cmd(&["rm", "writer"]);
+    assert!(ok, "{out}{err}");
+    assert!(!env.lock().contains("writer"));
 }
 
 #[test]

@@ -23,6 +23,20 @@ fn check(dir: &Path) -> (bool, String) {
     )
 }
 
+fn check_json(dir: &Path) -> (bool, String, String) {
+    let out = Command::cargo_bin("themectl")
+        .unwrap()
+        .args(["plugin", "check", "--json"])
+        .arg(dir)
+        .output()
+        .unwrap();
+    (
+        out.status.success(),
+        String::from_utf8_lossy(&out.stdout).into_owned(),
+        String::from_utf8_lossy(&out.stderr).into_owned(),
+    )
+}
+
 const MANIFEST: &str = "name = \"ghostty\"\napi = 1\ndescription = \"Ghostty terminal\"\n";
 
 #[test]
@@ -95,4 +109,48 @@ fn documented_example_is_valid() {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/example-plugin");
     let (ok, out) = check(&dir);
     assert!(ok, "{out}");
+}
+
+#[test]
+fn json_output() {
+    let dir = tempfile::tempdir().unwrap();
+    write(
+        dir.path(),
+        &[
+            ("plugin.toml", MANIFEST),
+            ("index.js", "export function apply() {}"),
+        ],
+    );
+    let (ok, out, err) = check_json(dir.path());
+    assert!(ok && err.is_empty(), "{err}");
+    let v: serde_json::Value = serde_json::from_str(&out).unwrap();
+    assert_eq!(
+        v,
+        serde_json::json!({
+            "name": "ghostty",
+            "dir": dir.path(),
+            "valid": true,
+            "problems": [],
+        })
+    );
+
+    write(
+        dir.path(),
+        &[
+            ("plugin.toml", &MANIFEST.replace("ghostty", "Ghostty_Theme")),
+            ("index.js", "export const reset = 1;"),
+        ],
+    );
+    let (ok, out, _) = check_json(dir.path());
+    assert!(!ok);
+    let v: serde_json::Value = serde_json::from_str(&out).unwrap();
+    assert_eq!(v["valid"], false);
+    assert_eq!(v["name"], serde_json::Value::Null);
+    assert!(v["problems"].as_array().unwrap().len() >= 2, "{out}");
+
+    let (ok, out, err) = check_json(&dir.path().join("missing"));
+    assert!(
+        !ok && out.is_empty() && err.contains("not a directory"),
+        "{err}"
+    );
 }

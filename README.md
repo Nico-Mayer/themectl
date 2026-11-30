@@ -30,7 +30,7 @@ themectl install https://github.com/themectl/catppuccin   # a theme family
 themectl install https://github.com/themectl/ghostty      # a plugin for your app
 themectl list                                             # see the themes
 themectl set catppuccin/mocha                             # apply one
-themectl schedule install                                 # optional: light by day, dark at night
+themectl schedule enable                                  # optional: light by day, dark at night
 ```
 
 The schedule needs a `[schedule]` table first; see [Schedule](#schedule).
@@ -39,29 +39,29 @@ The schedule needs a `[schedule]` table first; see [Schedule](#schedule).
 
 ```sh
 themectl list                       # list themes (ls); --light, --dark, --json
-themectl set <theme>                # apply a theme (use, apply)
+themectl set <theme>                # apply a theme
 themectl set                        # pick a theme in a list
 themectl set random --dark          # apply a random theme
 themectl current                    # show the current theme; --json
 themectl refresh                    # apply the current theme again
-themectl wallpaper                  # pick a wallpaper of the current theme
-themectl wallpaper set --random     # random wallpaper of the current theme
+themectl wallpaper set              # pick a wallpaper of the current theme
+themectl wallpaper set random       # random wallpaper of the current theme
 themectl wallpaper set <file>       # use your own image
-themectl wallpaper list [theme]     # list a theme's wallpapers
+themectl wallpaper list [theme]     # list a theme's wallpapers (ls); --json
 themectl doctor                     # folders, settings and plugin status; --json
 themectl cache clear                # delete downloaded assets
 themectl completions <shell>        # bash, zsh, fish, powershell, elvish
 themectl install <url>              # install a theme or plugin from git
 themectl install ./my-plugin        # use a local plugin folder
-themectl uninstall <name>           # remove it; --theme or --plugin if both exist
+themectl uninstall <name>           # remove it (rm); --theme or --plugin if both exist
 themectl update [name]              # move installs to their newest commit
 themectl sync                       # install everything in themectl.lock
-themectl search [words]             # find themes and plugins on GitHub
-themectl plugin list                # builtins and installed plugins; --json
-themectl plugin check <dir>         # check a plugin without running it
-themectl schedule install           # switch light and dark by time of day
-themectl schedule status            # job, slots and the last error
-themectl schedule uninstall         # stop switching
+themectl search [words]             # find themes and plugins on GitHub; --json
+themectl plugin list                # builtins and installed plugins (ls); --json
+themectl plugin check <dir>         # check a plugin without running it; --json
+themectl schedule enable            # switch light and dark by time of day
+themectl schedule status            # job, slots and the last error; --json
+themectl schedule disable           # stop switching
 ```
 
 `-v` shows what each plugin changed. Pickers only open in a terminal;
@@ -131,7 +131,7 @@ dark = { at = "19:00", theme = ["tokyo-night/storm", "nord/night"] }
 
 `at` is a local time as `HH:MM`. `theme` is a theme id, `random` (any
 theme with the slot's appearance) or a list to pick from. Then run
-`themectl schedule install` once per machine. It registers a job that runs
+`themectl schedule enable` once per machine. It registers a job that runs
 `themectl auto` every 5 minutes and at login: launchd on macOS, Task
 Scheduler on Windows, a systemd user timer on Linux.
 
@@ -141,8 +141,8 @@ Scheduler on Windows, a systemd user timer on Linux.
 - `auto` prints nothing; switches and errors go to `auto.log` in the data
   folder. `themectl schedule status` shows the job, both slots and the
   last error.
-- The job runs the binary that installed it. After you move or upgrade
-  themectl, run `themectl schedule install` again; `status` warns when
+- The job runs the binary that enabled it. After you move or upgrade
+  themectl, run `themectl schedule enable` again; `status` warns when
   the binary is missing.
 - The job does not see `THEMECTL_*_DIR` variables from your shell.
 - On Linux, plugins that talk to the desktop (`hyprctl`, `swww`) need

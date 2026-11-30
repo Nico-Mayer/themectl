@@ -1,7 +1,7 @@
 use std::process::ExitCode;
 
 use anyhow::{Context, bail};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use super::feedback;
 
@@ -26,7 +26,30 @@ struct Hit {
     repo: Repo,
 }
 
-pub fn search(query: Option<String>) -> anyhow::Result<ExitCode> {
+#[derive(Serialize)]
+struct HitJson<'a> {
+    kinds: &'a [&'static str],
+    repo: &'a str,
+    description: Option<&'a str>,
+    url: &'a str,
+    stars: u64,
+}
+
+fn to_json(hits: &[Hit]) -> serde_json::Result<String> {
+    let rows: Vec<_> = hits
+        .iter()
+        .map(|h| HitJson {
+            kinds: &h.kinds,
+            repo: &h.repo.full_name,
+            description: h.repo.description.as_deref(),
+            url: &h.repo.html_url,
+            stars: h.repo.stargazers_count,
+        })
+        .collect();
+    serde_json::to_string_pretty(&rows)
+}
+
+pub fn search(query: Option<String>, json: bool) -> anyhow::Result<ExitCode> {
     let query = query.unwrap_or_default();
     let found = feedback::wait("Searching GitHub", || -> anyhow::Result<_> {
         let mut found = Vec::new();
@@ -37,6 +60,10 @@ pub fn search(query: Option<String>) -> anyhow::Result<ExitCode> {
         Ok(found)
     })?;
     let hits = merge(found);
+    if json {
+        println!("{}", to_json(&hits)?);
+        return Ok(ExitCode::SUCCESS);
+    }
     if hits.is_empty() {
         println!("No themes or plugins found.");
         return Ok(ExitCode::SUCCESS);
@@ -144,6 +171,20 @@ mod tests {
         assert_eq!(hits[0].repo.full_name, "x/both");
         assert_eq!(hits[0].kinds, ["theme", "plugin"]);
         assert_eq!(hits[1].kinds, ["theme"]);
+
+        let json: serde_json::Value = serde_json::from_str(&to_json(&hits).unwrap()).unwrap();
+        assert_eq!(
+            json[0],
+            serde_json::json!({
+                "kinds": ["theme", "plugin"],
+                "repo": "x/both",
+                "description": null,
+                "url": "https://github.com/x/both",
+                "stars": 9,
+            })
+        );
+        assert_eq!(json[1]["description"], "Nord");
+        assert_eq!(to_json(&[]).unwrap(), "[]");
     }
 
     #[test]

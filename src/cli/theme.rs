@@ -36,19 +36,19 @@ impl AppearanceFilter {
 
 #[derive(Subcommand)]
 pub enum WallpaperCommand {
-    /// Set the wallpaper from a file, or a random one from the current theme
+    /// Set the wallpaper; `random` picks one, a picker opens without a file
     Set {
-        /// Image file
-        #[arg(required_unless_present = "random", conflicts_with = "random")]
+        /// Image file or `random`
         file: Option<PathBuf>,
-        /// Pick a random wallpaper from the current theme
-        #[arg(long)]
-        random: bool,
     },
     /// List the wallpapers of a theme
+    #[command(visible_alias = "ls")]
     List {
         /// Theme id (default: the current theme)
         id: Option<String>,
+        /// Print JSON
+        #[arg(long)]
+        json: bool,
     },
 }
 
@@ -225,42 +225,36 @@ pub fn refresh(app: &App) -> anyhow::Result<ExitCode> {
     app.run(&theme, state.wallpaper)
 }
 
-pub fn wallpaper(app: &App, cmd: Option<WallpaperCommand>) -> anyhow::Result<ExitCode> {
+#[derive(Serialize)]
+struct WallpaperEntry<'a> {
+    path: &'a Path,
+}
+
+pub fn wallpaper(app: &App, cmd: WallpaperCommand) -> anyhow::Result<ExitCode> {
     match cmd {
-        Some(WallpaperCommand::List { id }) => {
+        WallpaperCommand::List { id, json } => {
             let theme = match id {
                 Some(id) => app.store().resolve(&id)?,
                 None => app.current()?.1,
             };
-            for path in wallpaper::candidates(&theme, &app.dirs, &app.store()) {
-                println!("{}", path.display());
+            let candidates = wallpaper::candidates(&theme, &app.dirs, &app.store());
+            if json {
+                let entries: Vec<_> = candidates
+                    .iter()
+                    .map(|path| WallpaperEntry { path })
+                    .collect();
+                println!("{}", serde_json::to_string_pretty(&entries)?);
+            } else {
+                for path in candidates {
+                    println!("{}", path.display());
+                }
             }
             Ok(ExitCode::SUCCESS)
         }
-        Some(WallpaperCommand::Set {
-            file: Some(file), ..
-        }) => {
-            let (_, theme) = app.current()?;
-            let file = std::path::absolute(&file)
-                .ok()
-                .filter(|p| p.is_file())
-                .with_context(|| format!("wallpaper file {} not found", file.display()))?;
-            app.run(&theme, Some(file))
-        }
-        Some(WallpaperCommand::Set { .. }) => {
-            let (state, theme) = app.current()?;
-            let Some(file) = app.with_new_wallpaper(&theme, state.wallpaper.as_deref()) else {
-                bail!(
-                    "theme {} has no wallpapers; run `themectl wallpaper set <file>` to use your own",
-                    theme.id
-                );
-            };
-            app.run(&theme, Some(file))
-        }
-        None => {
+        WallpaperCommand::Set { file: None } => {
             if !output::interactive() {
                 bail!(
-                    "no wallpaper given; run `themectl wallpaper set --random` or `themectl wallpaper set <file>`"
+                    "no wallpaper given; run `themectl wallpaper set random` or `themectl wallpaper set <file>`"
                 );
             }
             let (_, theme) = app.current()?;
@@ -283,6 +277,24 @@ pub fn wallpaper(app: &App, cmd: Option<WallpaperCommand>) -> anyhow::Result<Exi
                 Some(i) => app.run(&theme, Some(candidates[i].clone())),
                 None => Ok(ExitCode::SUCCESS),
             }
+        }
+        WallpaperCommand::Set { file: Some(file) } if file.as_os_str() == "random" => {
+            let (state, theme) = app.current()?;
+            let Some(file) = app.with_new_wallpaper(&theme, state.wallpaper.as_deref()) else {
+                bail!(
+                    "theme {} has no wallpapers; run `themectl wallpaper set <file>` to use your own",
+                    theme.id
+                );
+            };
+            app.run(&theme, Some(file))
+        }
+        WallpaperCommand::Set { file: Some(file) } => {
+            let (_, theme) = app.current()?;
+            let file = std::path::absolute(&file)
+                .ok()
+                .filter(|p| p.is_file())
+                .with_context(|| format!("wallpaper file {} not found", file.display()))?;
+            app.run(&theme, Some(file))
         }
     }
 }

@@ -144,8 +144,17 @@ fn set_theme() {
         .unwrap();
     assert!(line.ends_with("current"), "{out}");
 
-    let (ok, out, _) = env.cmd(&["use", "catppuccin/latte"]);
+    let (ok, out, _) = env.cmd(&["set", "catppuccin/latte"]);
     assert!(ok && out.contains("example-terminal  unchanged"), "{out}");
+
+    for alias in ["use", "apply"] {
+        let (ok, _, err) = env.cmd(&[alias, "catppuccin/mocha"]);
+        assert!(!ok && err.contains("unrecognized subcommand"), "{err}");
+    }
+    assert!(env.state().contains("catppuccin/latte"));
+
+    let (ok, _, err) = env.cmd(&["list", "-l"]);
+    assert!(!ok && err.contains("unexpected argument"), "{err}");
 }
 
 #[test]
@@ -219,9 +228,69 @@ fn refresh_keeps_wallpaper() {
 
     let (ok, out, _) = env.cmd(&["wallpaper", "list"]);
     assert!(ok && out.lines().count() == 3, "{out}");
-    let (ok, _, _) = env.cmd(&["wallpaper", "set", "--random"]);
+    let (ok, ls, _) = env.cmd(&["wallpaper", "ls", "catppuccin/mocha"]);
+    assert!(ok);
+    assert_eq!(ls, out);
+    let (ok, json, _) = env.cmd(&["wallpaper", "list", "--json"]);
+    assert!(ok);
+    let v: serde_json::Value = serde_json::from_str(&json).unwrap();
+    let paths: Vec<_> = v
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|e| e["path"].as_str().unwrap())
+        .collect();
+    assert_eq!(paths, out.lines().collect::<Vec<_>>());
+
+    let (ok, _, _) = env.cmd(&["wallpaper", "set", "random"]);
     assert!(ok);
     assert_ne!(env.state(), before);
+
+    let (ok, _, err) = env.cmd(&["wallpaper", "set", "--random"]);
+    assert!(!ok && err.contains("unexpected argument"), "{err}");
+}
+
+#[test]
+fn wallpaper_set_random() {
+    let env = Env::new();
+    let (ok, json, _) = env.cmd(&["wallpaper", "list", "catppuccin/mocha", "--json"]);
+    assert!(ok);
+    assert_eq!(json.trim(), "[]");
+
+    env.cmd(&["set", "catppuccin/mocha"]);
+    let (ok, _, err) = env.cmd(&["wallpaper", "set", "random"]);
+    assert!(!ok && err.contains("wallpaper set <file>"), "{err}");
+
+    let walls = env.config().join("themes/catppuccin/wallpaper");
+    std::fs::create_dir_all(&walls).unwrap();
+    for name in ["a.png", "b.png"] {
+        std::fs::write(walls.join(name), "x").unwrap();
+    }
+    let current = |env: &Env| {
+        let (_, json, _) = env.cmd(&["current", "--json"]);
+        let v: serde_json::Value = serde_json::from_str(&json).unwrap();
+        v["wallpaper"].as_str().unwrap().to_string()
+    };
+    env.cmd(&["wallpaper", "set", "random"]);
+    let first = current(&env);
+    for _ in 0..3 {
+        let (ok, _, _) = env.cmd(&["wallpaper", "set", "random"]);
+        assert!(ok);
+        let next = current(&env);
+        assert_ne!(next, first);
+        let (ok, _, _) = env.cmd(&["wallpaper", "set", "random"]);
+        assert!(ok);
+        assert_eq!(current(&env), first);
+    }
+
+    std::fs::write(env.tmp.path().join("random"), "x").unwrap();
+    let (ok, out, err) = env.cmd(&["wallpaper", "set", "./random"]);
+    assert!(ok, "{out}{err}");
+    assert_eq!(
+        Path::new(&current(&env)).file_name().unwrap(),
+        "random",
+        "the file, not a candidate"
+    );
 }
 
 #[test]
@@ -238,8 +307,19 @@ fn wallpaper_set_file() {
     let (ok, _, err) = env.cmd(&["wallpaper", "set", "missing.png"]);
     assert!(!ok && err.contains("missing.png"), "{err}");
 
+    let (ok, _, err) = env.cmd(&["wallpaper", "set"]);
+    assert!(
+        !ok && err.contains("themectl wallpaper set random"),
+        "{err}"
+    );
+
+    let before = env.state();
     let (ok, _, err) = env.cmd(&["wallpaper"]);
-    assert!(!ok && err.contains("wallpaper set --random"), "{err}");
+    assert!(
+        !ok && err.contains("Usage:") && err.contains("set") && err.contains("list"),
+        "{err}"
+    );
+    assert_eq!(env.state(), before);
 }
 
 #[test]

@@ -49,6 +49,9 @@ Use `/opsx:explore` to think a topic through first.
 ## Conventions
 
 - User-facing text follows `openspec/specs/user-facing-copy/spec.md`.
+- Command names, aliases and flags follow
+  `openspec/specs/cli-conventions/spec.md`; a test in `src/main.rs` checks
+  them.
 - A command that waits on the network or on plugin code follows
   `openspec/specs/operation-feedback/spec.md`.
 - Changed user-facing behavior: update `README.md` (users),

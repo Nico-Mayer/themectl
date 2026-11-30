@@ -36,7 +36,6 @@ enum Command {
         json: bool,
     },
     /// Apply a theme; `random` picks one, a picker opens without a theme
-    #[command(visible_aliases = ["use", "apply"])]
     Set {
         /// Theme id (family/variant) or `random`
         theme: Option<String>,
@@ -52,10 +51,8 @@ enum Command {
     /// Apply the current theme again
     Refresh,
     /// Choose the wallpaper of the current theme
-    Wallpaper {
-        #[command(subcommand)]
-        command: Option<WallpaperCommand>,
-    },
+    #[command(subcommand)]
+    Wallpaper(WallpaperCommand),
     /// Show folders, settings and the status of every plugin
     Doctor {
         /// Print JSON
@@ -85,6 +82,7 @@ enum Command {
         yes: bool,
     },
     /// Remove an installed theme or plugin
+    #[command(visible_alias = "rm")]
     Uninstall {
         /// Theme family or plugin name
         name: String,
@@ -116,6 +114,9 @@ enum Command {
     Search {
         /// Words to search for
         query: Option<String>,
+        /// Print JSON
+        #[arg(long)]
+        json: bool,
     },
     /// Work with plugins
     #[command(subcommand)]
@@ -157,7 +158,7 @@ fn run(cli: Cli) -> anyhow::Result<ExitCode> {
         Command::Set { theme, filter } => cli::theme::set(&App::load(verbose)?, theme, &filter),
         Command::Current { json } => cli::theme::current(&App::load(verbose)?, json),
         Command::Refresh => cli::theme::refresh(&App::load(verbose)?),
-        Command::Wallpaper { command } => cli::theme::wallpaper(&App::load(verbose)?, command),
+        Command::Wallpaper(command) => cli::theme::wallpaper(&App::load(verbose)?, command),
         Command::Doctor { json } => cli::doctor::doctor(json),
         Command::Cache(CacheCommand::Clear) => {
             let dirs = core::dirs::Dirs::detect()?;
@@ -198,7 +199,7 @@ fn run(cli: Cli) -> anyhow::Result<ExitCode> {
         }
         Command::Update { name, yes } => cli::install::update(name.as_deref(), yes),
         Command::Sync { yes } => cli::install::sync(yes),
-        Command::Search { query } => cli::search::search(query),
+        Command::Search { query, json } => cli::search::search(query, json),
         Command::Plugin(cmd) => cli::plugin::run(cmd),
         Command::Auto => cli::schedule::auto(verbose),
         Command::Schedule(cmd) => cli::schedule::run(cmd),
@@ -246,4 +247,108 @@ fn init_logging(verbose: u8, auto: bool) {
         .with(stderr)
         .with(file)
         .init();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const ALIASES: &[(&str, &str)] = &[("list", "ls"), ("uninstall", "rm")];
+
+    const SHORT_FLAGS: &[(&str, char)] = &[
+        ("verbose", 'v'),
+        ("yes", 'y'),
+        ("help", 'h'),
+        ("version", 'V'),
+    ];
+
+    /// Commands that change something, plus `completions`. Every other
+    /// command only reads and must have `--json`.
+    const NO_JSON: &[&str] = &[
+        "set",
+        "refresh",
+        "wallpaper set",
+        "cache clear",
+        "completions",
+        "install",
+        "uninstall",
+        "update",
+        "sync",
+        "auto",
+        "schedule enable",
+        "schedule disable",
+    ];
+
+    fn visit(cmd: &clap::Command, path: &str, leaves: &mut Vec<(String, bool)>) {
+        let shown = if path.is_empty() { "themectl" } else { path };
+        let expected: Vec<&str> = ALIASES
+            .iter()
+            .filter(|(name, _)| *name == cmd.get_name())
+            .map(|(_, alias)| *alias)
+            .collect();
+        assert_eq!(
+            cmd.get_all_aliases().collect::<Vec<_>>(),
+            expected,
+            "aliases of `{shown}`"
+        );
+        assert_eq!(
+            cmd.get_visible_aliases().collect::<Vec<_>>(),
+            expected,
+            "visible aliases of `{shown}`"
+        );
+        for arg in cmd.get_arguments() {
+            assert!(
+                arg.get_all_short_aliases().is_none_or(|a| a.is_empty()),
+                "`{shown}` has a short alias on --{}",
+                arg.get_long().unwrap_or_default()
+            );
+            if let Some(short) = arg.get_short() {
+                assert!(
+                    arg.get_long()
+                        .is_some_and(|long| SHORT_FLAGS.contains(&(long, short))),
+                    "`{shown}` has the short flag -{short}, which is not in the table"
+                );
+            }
+        }
+        let subcommands: Vec<_> = cmd
+            .get_subcommands()
+            .filter(|sub| sub.get_name() != "help")
+            .collect();
+        if subcommands.is_empty() {
+            let json = cmd
+                .get_arguments()
+                .any(|arg| arg.get_long() == Some("json"));
+            leaves.push((path.to_string(), json));
+            return;
+        }
+        assert!(
+            cmd.is_subcommand_required_set() && cmd.is_arg_required_else_help_set(),
+            "`{shown}` must print help when run without a subcommand"
+        );
+        for sub in subcommands {
+            let path = format!("{path} {}", sub.get_name());
+            visit(sub, path.trim_start(), leaves);
+        }
+    }
+
+    #[test]
+    fn surface_follows_the_conventions() {
+        let mut cmd = Cli::command();
+        cmd.build();
+        cmd.clone().debug_assert();
+        let mut leaves = Vec::new();
+        visit(&cmd, "", &mut leaves);
+        for (path, json) in &leaves {
+            assert!(
+                *json || NO_JSON.contains(&path.as_str()),
+                "`{path}` needs --json, or a place in NO_JSON when it changes something"
+            );
+        }
+        for path in NO_JSON {
+            assert!(
+                leaves.iter().any(|(leaf, _)| leaf == path),
+                "NO_JSON names `{path}`, which is not a command"
+            );
+        }
+    }
 }
