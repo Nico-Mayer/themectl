@@ -492,8 +492,121 @@ fn update_and_sync_report_each_entry_and_wait_only_for_the_network() {
     })
     .unwrap();
     assert_eq!(names, ["a", "b"]);
-    assert_eq!(
-        *titles.borrow(),
-        ["Installing theme a", "Installing theme b"]
+    assert_eq!(*titles.borrow(), ["Installing 2 entries"]);
+}
+
+#[test]
+fn in_parallel_keeps_order_and_passes_a_panic_on() {
+    let jobs: Vec<usize> = (0..20).collect();
+    let doubled = in_parallel(&jobs, 8, |n| n * 2);
+    assert_eq!(doubled, jobs.iter().map(|n| n * 2).collect::<Vec<_>>());
+
+    let caught = std::panic::catch_unwind(|| in_parallel(&[1], 8, |_| panic!("boom")));
+    let panic = caught.expect_err("the panic reaches the caller");
+    assert_eq!(panic.downcast_ref::<&str>(), Some(&"boom"));
+}
+
+#[test]
+fn in_parallel_overlaps_jobs_up_to_the_limit() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::{Condvar, Mutex};
+    use std::time::Duration;
+
+    let arrived = Mutex::new(0);
+    let both = Condvar::new();
+    let met = in_parallel(&[(), ()], 8, |_| {
+        let mut count = arrived.lock().unwrap();
+        *count += 1;
+        both.notify_all();
+        let (count, _) = both
+            .wait_timeout_while(count, Duration::from_secs(10), |n| *n < 2)
+            .unwrap();
+        *count == 2
+    });
+    assert_eq!(met, [true, true]);
+
+    let (running, most) = (AtomicUsize::new(0), AtomicUsize::new(0));
+    in_parallel(&[(); 20], 3, |_| {
+        most.fetch_max(running.fetch_add(1, Ordering::SeqCst) + 1, Ordering::SeqCst);
+        std::thread::sleep(Duration::from_millis(5));
+        running.fetch_sub(1, Ordering::SeqCst);
+    });
+    assert!(most.load(Ordering::SeqCst) <= 3);
+}
+
+#[test]
+fn update_asks_for_every_clone_before_the_network() {
+    let (_tmp, dirs, mut lock) = setup();
+    let remote = theme_remote();
+    for name in ["a", "b", "c"] {
+        install(&dirs, &mut lock, &remote.url(), None, Some(name), &mut yes).unwrap();
+    }
+    remote.commit(&[("README.md", "x")]);
+    for name in ["a", "c"] {
+        std::fs::write(dirs.cloned_themes().join(name).join("notes.txt"), "mine").unwrap();
+    }
+
+    let events = std::cell::RefCell::new(Vec::new());
+    let name_of = |dir: &Path| dir.file_name().unwrap().to_string_lossy().into_owned();
+    let mut confirm = |dir: &Path| {
+        events.borrow_mut().push(format!("ask {}", name_of(dir)));
+        name_of(dir) == "c"
+    };
+    let wait = |title: &str, work: &mut (dyn FnMut() + Send)| {
+        events.borrow_mut().push(title.to_string());
+        work()
+    };
+    let r = super::update(&dirs, &mut lock, None, &mut confirm, &wait, &mut |_| {}).unwrap();
+    assert_eq!(*events.borrow(), ["ask a", "ask c", "Checking 2 entries"]);
+    assert!(matches!(r[0].change, Change::Skipped(_)));
+    assert!(matches!(r[1].change, Change::Moved { .. }));
+    assert!(matches!(r[2].change, Change::Moved { .. }));
+
+    events.borrow_mut().clear();
+    let r = super::update(&dirs, &mut lock, Some("a"), &mut never, &wait, &mut |_| {}).unwrap();
+    assert!(matches!(r[0].change, Change::Skipped(_)));
+    assert!(events.borrow().is_empty());
+}
+
+#[test]
+fn one_unreachable_remote_does_not_stop_the_others() {
+    let (_tmp, dirs, mut lock) = setup();
+    let remotes = [theme_remote(), theme_remote(), theme_remote()];
+    for (name, remote) in ["a", "b", "c"].into_iter().zip(&remotes) {
+        install(&dirs, &mut lock, &remote.url(), None, Some(name), &mut yes).unwrap();
+    }
+    let pinned = lock.clone();
+    let [first, gone, last] = remotes;
+    drop(gone);
+    let new = [
+        first.commit(&[("README.md", "x")]),
+        last.commit(&[("README.md", "y")]),
+    ];
+
+    let r = update(&dirs, &mut lock, None, &mut never).unwrap();
+    let names: Vec<_> = r.iter().map(|r| r.name.as_str()).collect();
+    assert_eq!(names, ["a", "b", "c"]);
+    assert!(matches!(&r[0].change, Change::Moved { to, .. } if *to == new[0]));
+    assert!(
+        matches!(r[1].change, Change::Failed(_)),
+        "{:?}",
+        r[1].change
     );
+    assert!(matches!(&r[2].change, Change::Moved { to, .. } if *to == new[1]));
+    let on_disk = Lock::load(&dirs.lock_file()).unwrap();
+    assert_eq!(on_disk, lock);
+    assert_eq!(on_disk.themes["b"], pinned.themes["b"]);
+
+    let other = tempfile::tempdir().unwrap();
+    let machine = Dirs::under(other.path());
+    let r = sync(&machine, &lock, &mut never).unwrap();
+    assert!(matches!(r[0].change, Change::Moved { from: None, .. }));
+    assert!(
+        matches!(r[1].change, Change::Failed(_)),
+        "{:?}",
+        r[1].change
+    );
+    assert!(matches!(r[2].change, Change::Moved { from: None, .. }));
+    assert!(machine.cloned_themes().join("a/.git").exists());
+    assert!(!machine.cloned_themes().join("b").exists());
 }

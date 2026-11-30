@@ -27,6 +27,8 @@ const REPO_VARS: [&str; 6] = [
     "GIT_ALTERNATE_OBJECT_DIRECTORIES",
 ];
 
+const STALL_SECS: u32 = 120;
+
 fn command(exe: &Path, dir: &Path, args: &[&str]) -> Command {
     let mut cmd = Command::new(exe);
     cmd.arg("-C")
@@ -51,9 +53,15 @@ fn raw(dir: &Path, args: &[&str]) -> anyhow::Result<String> {
         .context("cannot run git")?;
     if !out.status.success() {
         let err = String::from_utf8_lossy(&out.stderr);
-        bail!("git {} failed: {}", args[0], err.trim());
+        bail!("git {} failed: {}", subcommand(args), err.trim());
     }
     Ok(String::from_utf8_lossy(&out.stdout).trim().to_string())
+}
+
+fn subcommand<'a>(args: &[&'a str]) -> &'a str {
+    args.chunks(2)
+        .find(|pair| pair[0] != "-c")
+        .map_or("", |pair| pair[0])
 }
 
 /// Creates an empty repository in `dir`.
@@ -64,8 +72,26 @@ pub fn init(dir: &Path) -> anyhow::Result<()> {
 
 /// Fetches `rev` (`HEAD` or a commit hash) from `url` and returns its hash.
 pub fn fetch(dir: &Path, url: &str, rev: &str) -> anyhow::Result<String> {
-    run(dir, &["fetch", "--quiet", "--depth", "1", url, rev])
-        .with_context(|| format!("cannot fetch {rev} from {url}"))?;
+    fetch_within(dir, url, rev, STALL_SECS)
+}
+
+/// git ends the fetch itself when no data arrives for `stall_secs`, so it
+/// cleans up its own lock files and helper processes.
+fn fetch_within(dir: &Path, url: &str, rev: &str, stall_secs: u32) -> anyhow::Result<String> {
+    let stall = format!("http.lowSpeedTime={stall_secs}");
+    let args = [
+        "-c",
+        "http.lowSpeedLimit=1",
+        "-c",
+        &stall,
+        "fetch",
+        "--quiet",
+        "--depth",
+        "1",
+        url,
+        rev,
+    ];
+    run(dir, &args).with_context(|| format!("cannot fetch {rev} from {url}"))?;
     run(dir, &["rev-parse", "FETCH_HEAD"])
 }
 
@@ -269,6 +295,28 @@ pub mod tests {
             std::ffi::OsStr::new("GIT_ASKPASS"),
             Some(std::ffi::OsStr::new(""))
         )));
+    }
+
+    #[test]
+    fn stalled_fetch_stops_and_leaves_a_usable_clone() {
+        let silent = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://127.0.0.1:{}/x", silent.local_addr().unwrap().port());
+        let dest = tempfile::tempdir().unwrap();
+        let clone = dest.path().join("c");
+        init(&clone).unwrap();
+
+        let start = std::time::Instant::now();
+        let err = fetch_within(&clone, &url, "HEAD", 2).unwrap_err();
+        assert!(start.elapsed() < std::time::Duration::from_secs(60));
+        let err = format!("{err:#}");
+        assert!(
+            err.contains(&url) && err.contains("git fetch failed"),
+            "{err}"
+        );
+
+        let remote = Remote::new(&[("theme.toml", "a")]);
+        fetch_into(&clone, &remote.url(), "HEAD").unwrap();
+        std::fs::remove_dir_all(&clone).unwrap();
     }
 
     #[test]

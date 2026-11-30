@@ -40,6 +40,49 @@ fn waited<T: Send>(wait: Wait, title: &str, work: impl FnOnce() -> T + Send) -> 
     out.expect("wait runs the work")
 }
 
+const PARALLEL: usize = 8;
+
+/// Runs `work` for every job, at most `limit` at once; results keep the
+/// order of `jobs`.
+fn in_parallel<T: Sync, R: Send>(
+    jobs: &[T],
+    limit: usize,
+    work: impl Fn(&T) -> R + Sync,
+) -> Vec<R> {
+    let work = &work;
+    let mut out = Vec::with_capacity(jobs.len());
+    for chunk in jobs.chunks(limit) {
+        std::thread::scope(|s| {
+            let handles: Vec<_> = chunk.iter().map(|job| s.spawn(move || work(job))).collect();
+            for handle in handles {
+                match handle.join() {
+                    Ok(result) => out.push(result),
+                    Err(panic) => std::panic::resume_unwind(panic),
+                }
+            }
+        });
+    }
+    out
+}
+
+/// One wait around the network work of all `jobs`, each with its label.
+fn fetch_all<T: Sync, R: Send>(
+    wait: Wait,
+    verb: &str,
+    jobs: &[(String, T)],
+    work: impl Fn(&T) -> R + Sync,
+) -> Vec<R> {
+    let title = match jobs {
+        [] => return Vec::new(),
+        [(label, _)] => format!("{verb} {label}"),
+        _ => format!("{verb} {} entries", jobs.len()),
+    };
+    let work = &work;
+    waited(wait, &title, || {
+        in_parallel(jobs, PARALLEL, |(_, job)| work(job))
+    })
+}
+
 pub fn short(commit: &str) -> &str {
     &commit[..7.min(commit.len())]
 }
@@ -315,27 +358,44 @@ pub fn update(
     wait: Wait,
     on_report: OnReport,
 ) -> anyhow::Result<Vec<Report>> {
-    let selected = git_entries(lock, only)?;
+    let entries: Vec<_> = git_entries(lock, only)?
+        .into_iter()
+        .map(|entry| {
+            let dir = lock::clone_dir(dirs, entry.0, &entry.1);
+            let rejected = ready(&dir, confirm).err();
+            (entry, dir, rejected)
+        })
+        .collect();
+    let jobs: Vec<_> = entries
+        .iter()
+        .filter(|(_, _, rejected)| rejected.is_none())
+        .map(|((kind, name, url, ..), dir, _)| (format!("{kind} {name}"), (dir, url)))
+        .collect();
+    let mut fetched = fetch_all(wait, "Checking", &jobs, |(dir, url)| {
+        git::fetch(dir, url, "HEAD")
+    })
+    .into_iter();
+
     let mut reports = Vec::new();
-    for (kind, name, url, subdir, commit) in selected {
-        let dir = lock::clone_dir(dirs, kind, &name);
-        let change = match ready(&dir, confirm) {
-            Err(change) => change,
-            Ok(()) => match waited(wait, &format!("Checking {kind} {name}"), || {
-                update_one(kind, &name, &url, subdir.as_deref(), &commit, &dir)
-            }) {
-                Ok(Some(new)) => {
-                    set_commit(lock, kind, &name, &new);
-                    lock.save(&dirs.lock_file())?;
-                    Change::Moved {
-                        from: Some(commit),
-                        to: new,
+    for ((kind, name, url, subdir, commit), dir, rejected) in entries {
+        let change =
+            match rejected {
+                Some(change) => change,
+                None => match fetched.next().expect("one result per job").and_then(|new| {
+                    move_to(kind, &name, &url, subdir.as_deref(), &commit, &dir, new)
+                }) {
+                    Ok(Some(new)) => {
+                        set_commit(lock, kind, &name, &new);
+                        lock.save(&dirs.lock_file())?;
+                        Change::Moved {
+                            from: Some(commit),
+                            to: new,
+                        }
                     }
-                }
-                Ok(None) => Change::UpToDate,
-                Err(e) => Change::Failed(format!("{e:#}")),
-            },
-        };
+                    Ok(None) => Change::UpToDate,
+                    Err(e) => Change::Failed(format!("{e:#}")),
+                },
+            };
         let report = Report { kind, name, change };
         on_report(&report);
         reports.push(report);
@@ -344,15 +404,17 @@ pub fn update(
     Ok(reports)
 }
 
-fn update_one(
+/// Checks out the fetched commit `new`; `None` when the clone is already
+/// there.
+fn move_to(
     kind: Kind,
     name: &str,
     url: &str,
     subdir: Option<&str>,
     commit: &str,
     dir: &Path,
+    new: String,
 ) -> anyhow::Result<Option<String>> {
-    let new = git::fetch(dir, url, "HEAD")?;
     if new == commit && git::head(dir)? == commit {
         return Ok(None);
     }
@@ -394,37 +456,60 @@ pub fn sync(
     wait: Wait,
     on_report: OnReport,
 ) -> anyhow::Result<Vec<Report>> {
-    let mut reports = Vec::new();
-    for (kind, name, url, _, commit) in git_entries(lock, None)? {
-        let dir = lock::clone_dir(dirs, kind, &name);
-        let title = format!("Installing {kind} {name}");
-        let change = if !dir.exists() {
-            match waited(wait, &title, || git::fetch_into(&dir, &url, &commit)) {
-                Ok(_) => Change::Moved {
-                    from: None,
-                    to: commit,
-                },
-                Err(e) => {
-                    let _ = std::fs::remove_dir_all(&dir);
-                    Change::Failed(format!("{e:#}"))
-                }
-            }
-        } else {
-            match ready(&dir, confirm) {
-                Err(change) => change,
-                Ok(()) => match git::head(&dir) {
-                    Ok(head) if head == commit => Change::UpToDate,
-                    head => match waited(wait, &title, || {
-                        git::fetch(&dir, &url, &commit).and_then(|_| git::checkout(&dir, &commit))
-                    }) {
-                        Ok(()) => Change::Moved {
-                            from: head.ok(),
-                            to: commit,
-                        },
-                        Err(e) => Change::Failed(format!("{e:#}")),
+    enum Step {
+        Report(Change),
+        Fetch { from: Option<String>, fresh: bool },
+    }
+    let fetch = |from, fresh| Step::Fetch { from, fresh };
+
+    let entries: Vec<_> = git_entries(lock, None)?
+        .into_iter()
+        .map(|entry| {
+            let dir = lock::clone_dir(dirs, entry.0, &entry.1);
+            let step = if !dir.exists() {
+                fetch(None, true)
+            } else {
+                match ready(&dir, confirm) {
+                    Err(change) => Step::Report(change),
+                    Ok(()) => match git::head(&dir) {
+                        Ok(head) if head == entry.4 => Step::Report(Change::UpToDate),
+                        head => fetch(head.ok(), false),
                     },
-                },
+                }
+            };
+            (entry, dir, step)
+        })
+        .collect();
+    let jobs: Vec<_> = entries
+        .iter()
+        .filter_map(|((kind, name, url, _, commit), dir, step)| match step {
+            Step::Report(_) => None,
+            Step::Fetch { fresh, .. } => {
+                Some((format!("{kind} {name}"), (dir, url, commit, *fresh)))
             }
+        })
+        .collect();
+    let mut fetched = fetch_all(wait, "Installing", &jobs, |&(dir, url, commit, fresh)| {
+        if fresh {
+            git::fetch_into(dir, url, commit)
+                .map(|_| ())
+                .inspect_err(|_| {
+                    let _ = std::fs::remove_dir_all(dir);
+                })
+        } else {
+            git::fetch(dir, url, commit).and_then(|_| git::checkout(dir, commit))
+        }
+    })
+    .into_iter();
+
+    let mut reports = Vec::new();
+    for ((kind, name, _, _, commit), _, step) in entries {
+        let change = match step {
+            Step::Report(change) => change,
+            Step::Fetch { from, .. } => match fetched.next().expect("one result per job") {
+                Ok(()) => Change::Moved { from, to: commit },
+                Err(e) => Change::Failed(format!("{e:#}")),
+            },
         };
         let report = Report { kind, name, change };
         on_report(&report);

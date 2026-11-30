@@ -54,6 +54,8 @@ Use `/opsx:explore` to think a topic through first.
   them.
 - A command that waits on the network or on plugin code follows
   `openspec/specs/operation-feedback/spec.md`.
+- A command that connects to an outside resource follows
+  `openspec/specs/network-access/spec.md`.
 - Changed user-facing behavior: update `README.md` (users),
   `docs/themes.md` (theme authors) or `docs/plugins.md` (plugin authors).
 - Designs and tasks cover macOS, Linux and Windows.
@@ -77,6 +79,9 @@ Not covered by specs; the reasons are in the archived designs.
 - Git runs through the `git` binary: `init`, `fetch --depth 1` by `HEAD` or
   commit, `checkout --detach`. Only in folders with `.git`, with
   `GIT_CEILING_DIRECTORIES` set, repo variables removed and prompts off.
+  A fetch ends itself when no data arrives for 120 s
+  (`http.lowSpeedLimit=1`, `http.lowSpeedTime=120`); themectl never kills
+  git. `update` and `sync` fetch on scoped threads, at most 8 at once.
 - The Windows data folder is `%LOCALAPPDATA%` because etcetera's Windows
   data dir equals the config dir.
 - Release: `svu` + `cargo-release` + `dist` (shell and PowerShell
