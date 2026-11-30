@@ -19,8 +19,12 @@ pub enum PluginCommand {
     Check {
         /// Plugin directory
         dir: PathBuf,
+        /// Print JSON
+        #[arg(long)]
+        json: bool,
     },
     /// List builtins and installed plugins
+    #[command(visible_alias = "ls")]
     List {
         /// Print JSON
         #[arg(long)]
@@ -30,7 +34,7 @@ pub enum PluginCommand {
 
 pub fn run(cmd: PluginCommand) -> anyhow::Result<ExitCode> {
     match cmd {
-        PluginCommand::Check { dir } => Ok(check(&dir)),
+        PluginCommand::Check { dir, json } => check(&dir, json),
         PluginCommand::List { json } => list(json),
     }
 }
@@ -96,20 +100,42 @@ fn list(json: bool) -> anyhow::Result<ExitCode> {
     Ok(ExitCode::SUCCESS)
 }
 
-fn check(dir: &Path) -> ExitCode {
+#[derive(Serialize)]
+struct CheckJson<'a> {
+    name: Option<&'a str>,
+    dir: &'a Path,
+    valid: bool,
+    problems: &'a [String],
+}
+
+fn check(dir: &Path, json: bool) -> anyhow::Result<ExitCode> {
     let shown = dir.display();
     if !dir.is_dir() {
         eprintln!("Cannot check {shown}: it is not a directory.");
-        return ExitCode::FAILURE;
+        return Ok(ExitCode::FAILURE);
     }
     let (name, problems) = problems(dir);
+    if json {
+        let out = CheckJson {
+            name: name.as_deref(),
+            dir,
+            valid: problems.is_empty(),
+            problems: &problems,
+        };
+        println!("{}", serde_json::to_string_pretty(&out)?);
+        return Ok(if out.valid {
+            ExitCode::SUCCESS
+        } else {
+            ExitCode::FAILURE
+        });
+    }
     let label = match &name {
         Some(name) => format!("Plugin \"{name}\" ({shown})"),
         None => format!("Plugin at {shown}"),
     };
     if problems.is_empty() {
         println!("{label} is valid.");
-        return ExitCode::SUCCESS;
+        return Ok(ExitCode::SUCCESS);
     }
     let count = problems.len();
     let noun = if count == 1 { "problem" } else { "problems" };
@@ -117,7 +143,7 @@ fn check(dir: &Path) -> ExitCode {
     for problem in problems {
         eprintln!("  - {problem}");
     }
-    ExitCode::FAILURE
+    Ok(ExitCode::FAILURE)
 }
 
 fn problems(dir: &Path) -> (Option<String>, Vec<String>) {

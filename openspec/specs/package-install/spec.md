@@ -115,7 +115,7 @@ A `path` entry whose folder is missing SHALL make that plugin inactive with one 
 - **THEN** the plugin fails with a message naming `my-plugin` and `other`
 
 ### Requirement: Uninstall
-`themectl uninstall <name>` SHALL remove the lock entry and the clone, without running the plugin's `reset`; a local plugin's folder SHALL be kept. When a theme and a plugin share the name, it SHALL require `--theme` or `--plugin`. A clone with local changes SHALL only be removed after confirmation or with `--yes`. Settings SHALL stay unchanged.
+`themectl uninstall <name>` (alias `rm`) SHALL remove the lock entry and the clone, without running the plugin's `reset`; a local plugin's folder SHALL be kept. When a theme and a plugin share the name, it SHALL require `--theme` or `--plugin`. A clone with local changes SHALL only be removed after confirmation or with `--yes`. Settings SHALL stay unchanged.
 
 #### Scenario: Current theme removed
 - **WHEN** the user uninstalls the family of the current theme
@@ -128,6 +128,10 @@ A `path` entry whose folder is missing SHALL make that plugin inactive with one 
 #### Scenario: Unknown name
 - **WHEN** no entry has that name
 - **THEN** nothing changes and the message suggests `themectl plugin list` or `themectl list`
+
+#### Scenario: Alias
+- **WHEN** the user runs `themectl rm nord`
+- **THEN** it behaves exactly like `themectl uninstall nord`
 
 ### Requirement: Update
 `themectl update [name]` SHALL fetch the default branch of every git entry, or the named one, and move it to the new commit, printing the old and new short commit or "up to date" per entry. A clone with local changes SHALL only be updated after confirmation that names it and says local changes are discarded; without a terminal it SHALL be skipped unless `--yes` is given.

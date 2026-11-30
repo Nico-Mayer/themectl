@@ -129,4 +129,6 @@ themectl plugin check ./my-plugin
 ```
 
 This validates the layout, `plugin.toml`, the schema files and the exported
-hooks. It loads `index.js` but runs no hook.
+hooks. It loads `index.js` but runs no hook. In CI, `--json` prints
+`{ name, dir, valid, problems }`; the exit code is non-zero when there are
+problems.

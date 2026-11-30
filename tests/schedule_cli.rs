@@ -164,13 +164,24 @@ fn broken_settings_are_logged() {
 }
 
 #[test]
-fn schedule_status_and_install_without_schedule() {
+fn schedule_status_and_enable_without_schedule() {
     let env = Env::new("");
-    let (ok, _, err) = env.run("2026-11-29T20:00:00", &["schedule", "install"]);
+    let (ok, _, err) = env.run("2026-11-29T20:00:00", &["schedule", "enable"]);
     assert!(
-        !ok && err.contains("has no [schedule]") && err.contains("light = {"),
+        !ok && err.contains("has no [schedule]")
+            && err.contains("light = {")
+            && err.contains("themectl schedule enable"),
         "{err}"
     );
+    for old in ["install", "uninstall"] {
+        let (ok, _, err) = env.run("2026-11-29T20:00:00", &["schedule", old]);
+        assert!(!ok && err.contains("unrecognized subcommand"), "{err}");
+    }
+
+    let (ok, json, err) = env.run("2026-11-29T20:00:00", &["schedule", "status", "--json"]);
+    assert!(ok, "{err}");
+    let v: serde_json::Value = serde_json::from_str(&json).unwrap();
+    assert_eq!(v["schedule"], serde_json::Value::Null);
 
     env.settings(SCHEDULE);
     std::fs::create_dir_all(env.data()).unwrap();
@@ -191,5 +202,42 @@ fn schedule_status_and_install_without_schedule() {
     assert!(
         out.contains("Last run: 2026-11-29 19:00:00 ERROR wallpaper failed: denied"),
         "{out}"
+    );
+    if out.contains("not registered") {
+        assert!(out.contains("themectl schedule enable"), "{out}");
+    }
+
+    let (ok, json, err) = env.run("2026-11-29T20:00:00", &["schedule", "status", "--json"]);
+    assert!(ok, "{err}");
+    let v: serde_json::Value = serde_json::from_str(&json).unwrap();
+    for key in [
+        "registered",
+        "binary",
+        "binary_exists",
+        "schedule",
+        "last_error",
+    ] {
+        assert!(v.get(key).is_some(), "{key} in {json}");
+    }
+    assert_eq!(
+        v["schedule"],
+        serde_json::json!({
+            "light": { "at": "07:00", "theme": "cat/latte" },
+            "dark": { "at": "19:00", "theme": "random" },
+            "active": { "appearance": "dark", "since": "2026-11-29T19:00:00+01:00" },
+            "next": { "appearance": "light", "at": "2026-11-30T07:00:00+01:00" },
+        })
+    );
+    assert_eq!(
+        v["last_error"],
+        "2026-11-29 19:00:00 ERROR wallpaper failed: denied"
+    );
+
+    env.settings(&SCHEDULE.replace("\"random\"", "[\"cat/mocha\", \"gone/x\"]"));
+    let (_, json, _) = env.run("2026-11-29T20:00:00", &["schedule", "status", "--json"]);
+    let v: serde_json::Value = serde_json::from_str(&json).unwrap();
+    assert_eq!(
+        v["schedule"]["dark"]["theme"],
+        serde_json::json!(["cat/mocha", "gone/x"])
     );
 }

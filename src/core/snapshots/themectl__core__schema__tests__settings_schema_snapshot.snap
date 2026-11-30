@@ -30,7 +30,7 @@ expression: "serde_json::to_string_pretty(&s).unwrap()"
     },
     "schedule": {
       "additionalProperties": false,
-      "description": "Switch between a light and a dark theme by time of day; run `themectl schedule install`",
+      "description": "Switch between a light and a dark theme by time of day; run `themectl schedule enable`",
       "properties": {
         "dark": {
           "additionalProperties": false,

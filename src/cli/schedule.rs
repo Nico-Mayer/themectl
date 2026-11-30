@@ -5,22 +5,28 @@ use std::process::ExitCode;
 use anyhow::{Context, bail};
 use clap::Subcommand;
 use jiff::ZonedDateTime;
+use serde::Serialize;
 
 use super::theme::App;
 use crate::core::apply;
 use crate::core::dirs::Dirs;
 use crate::core::job;
-use crate::core::schedule::{self, Schedule};
+use crate::core::schedule::{self, Choice, Schedule, Slot};
+use crate::core::store::Appearance;
 use crate::plugin::target::Outcome;
 
 #[derive(Subcommand)]
 pub enum ScheduleCommand {
     /// Run `themectl auto` every 5 minutes and at login
-    Install,
+    Enable,
     /// Stop running `themectl auto` in the background
-    Uninstall,
+    Disable,
     /// Show the job, the slots and the last error
-    Status,
+    Status {
+        /// Print JSON
+        #[arg(long)]
+        json: bool,
+    },
 }
 
 const LOG_LIMIT: u64 = 256 * 1024;
@@ -100,17 +106,17 @@ pub fn auto(verbose: bool) -> anyhow::Result<ExitCode> {
 
 pub fn run(cmd: ScheduleCommand) -> anyhow::Result<ExitCode> {
     match cmd {
-        ScheduleCommand::Install => install(),
-        ScheduleCommand::Uninstall => uninstall(),
-        ScheduleCommand::Status => status(),
+        ScheduleCommand::Enable => enable(),
+        ScheduleCommand::Disable => disable(),
+        ScheduleCommand::Status { json } => status(json),
     }
 }
 
-fn install() -> anyhow::Result<ExitCode> {
+fn enable() -> anyhow::Result<ExitCode> {
     let app = App::load(false)?;
     if app.settings.schedule.is_none() {
         bail!(
-            "{} has no [schedule]; add one like this, then run `themectl schedule install` again:\n\n{EXAMPLE}",
+            "{} has no [schedule]; add one like this, then run `themectl schedule enable` again:\n\n{EXAMPLE}",
             app.dirs.settings_file().display()
         );
     }
@@ -147,7 +153,7 @@ fn install() -> anyhow::Result<ExitCode> {
     Ok(ExitCode::SUCCESS)
 }
 
-fn uninstall() -> anyhow::Result<ExitCode> {
+fn disable() -> anyhow::Result<ExitCode> {
     if job::uninstall()? {
         println!("Removed the {}.", job::description());
     } else {
@@ -156,20 +162,36 @@ fn uninstall() -> anyhow::Result<ExitCode> {
     Ok(ExitCode::SUCCESS)
 }
 
-fn status() -> anyhow::Result<ExitCode> {
+fn status(json: bool) -> anyhow::Result<ExitCode> {
     let app = App::load(false)?;
     let job = job::status()?;
+    if json {
+        let out = StatusJson {
+            registered: job.registered,
+            binary_exists: job.exe.as_deref().is_some_and(Path::exists),
+            binary: job.exe,
+            schedule: app
+                .settings
+                .schedule
+                .as_ref()
+                .map(SlotsJson::new)
+                .transpose()?,
+            last_error: last_error(&log_path(&app.dirs)),
+        };
+        println!("{}", serde_json::to_string_pretty(&out)?);
+        return Ok(ExitCode::SUCCESS);
+    }
     if job.registered {
         println!("Job:      registered ({})", job::description());
     } else {
-        println!("Job:      not registered; run `themectl schedule install`");
+        println!("Job:      not registered; run `themectl schedule enable`");
     }
     if let Some(exe) = &job.exe {
         if exe.exists() {
             println!("Runs:     {}", exe.display());
         } else {
             println!(
-                "Runs:     {} (missing; run `themectl schedule install` again)",
+                "Runs:     {} (missing; run `themectl schedule enable` again)",
                 exe.display()
             );
         }
@@ -212,6 +234,69 @@ fn print_slots(schedule: &Schedule) -> anyhow::Result<()> {
         next.start.strftime("%Y-%m-%d %H:%M")
     );
     Ok(())
+}
+
+#[derive(Serialize)]
+struct StatusJson {
+    registered: bool,
+    binary: Option<PathBuf>,
+    binary_exists: bool,
+    schedule: Option<SlotsJson>,
+    last_error: Option<String>,
+}
+
+#[derive(Serialize)]
+struct SlotsJson {
+    light: SlotJson,
+    dark: SlotJson,
+    active: ActiveJson,
+    next: NextJson,
+}
+
+#[derive(Serialize)]
+struct SlotJson {
+    at: String,
+    theme: serde_json::Value,
+}
+
+#[derive(Serialize)]
+struct ActiveJson {
+    appearance: Appearance,
+    since: String,
+}
+
+#[derive(Serialize)]
+struct NextJson {
+    appearance: Appearance,
+    at: String,
+}
+
+impl SlotsJson {
+    fn new(schedule: &Schedule) -> anyhow::Result<Self> {
+        let now = now()?;
+        let active = schedule.active(&now)?;
+        let next = schedule.next(&now)?;
+        let slot = |slot: &Slot| SlotJson {
+            at: time(&slot.at),
+            theme: match &slot.theme {
+                Choice::List(ids) => serde_json::json!(ids),
+                other => serde_json::json!(other.to_string()),
+            },
+        };
+        let stamp = |t: &ZonedDateTime| t.strftime("%Y-%m-%dT%H:%M:%S%:z").to_string();
+        Ok(Self {
+            light: slot(&schedule.light),
+            dark: slot(&schedule.dark),
+            active: ActiveJson {
+                appearance: active.appearance,
+                since: stamp(&active.start),
+            },
+            next: NextJson {
+                appearance: next.appearance,
+                at: stamp(&next.start),
+            },
+        })
+    }
 }
 
 fn time(t: &jiff::civil::Time) -> String {
