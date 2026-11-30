@@ -90,6 +90,8 @@ scripts, pass `--yes`.
 Every install is pinned to a commit in `themectl.lock`. Keep that file in
 your dotfiles: on a new machine, `themectl sync` installs exactly the same
 commits, and `themectl update` moves everything to the newest commit.
+Both fetch their entries in parallel. A fetch stops when no data arrives
+for 120 seconds; that entry is reported as failed and the others continue.
 Folders in the data folder without an entry in `themectl.lock` are not
 loaded; `themectl doctor` lists them. `file://` urls work too, but only on
 the machine that has that path.
