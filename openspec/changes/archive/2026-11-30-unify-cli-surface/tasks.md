@@ -33,7 +33,7 @@
 
 - [x] 6.1 Run `mise run check` and verify fmt, clippy and all tests pass
 - [x] 6.2 Run `rg -n "wallpaper set --random|\(use, apply\)|schedule (un)?install" --glob '!openspec/**'` and verify it finds nothing
-- [ ] 6.3 Push and verify CI passes on Ubuntu, macOS and Windows
+- [x] 6.3 Push and verify CI passes on Ubuntu, macOS and Windows
 
 ## Workflow follow-up
 

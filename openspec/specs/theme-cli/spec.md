@@ -19,7 +19,7 @@ changing the wallpaper, checking the setup, and the shape of their output.
 - **THEN** stdout is valid JSON and nothing else
 
 ### Requirement: Set a theme
-`themectl set <id>` (aliases `use`, `apply`) SHALL resolve the theme, pick a wallpaper, run all enabled targets, save the state and print one line per target. `themectl set random` with optional `--light` or `--dark` SHALL apply a random theme. Without an id, a picker SHALL open when stdin and stdout are both terminals; otherwise the command SHALL fail without prompting and suggest `themectl list`. This rule SHALL hold for every picker.
+`themectl set <id>` SHALL resolve the theme, pick a wallpaper, run all enabled targets, save the state and print one line per target. It SHALL have no alias. `themectl set random` with optional `--light` or `--dark` SHALL apply a random theme. Without an id, a picker SHALL open when stdin and stdout are both terminals; otherwise the command SHALL fail without prompting and suggest `themectl list`. This rule SHALL hold for every picker.
 
 #### Scenario: Unknown theme
 - **WHEN** the user runs `themectl set nope/x`
@@ -55,15 +55,15 @@ Each target that ran SHALL get one line with its name and its outcome in words: 
 - **THEN** `ctx.wallpaper` is the wallpaper from the state file
 
 ### Requirement: Wallpaper commands
-`themectl wallpaper` SHALL open a picker of the current theme's candidates; `wallpaper set <file>` SHALL use that file; `wallpaper set --random` SHALL pick a new candidate; `wallpaper list [id]` SHALL print the candidates of a theme (default: current). Setting a wallpaper SHALL apply the current theme again with that wallpaper and save it in the state.
+`themectl wallpaper set <file>` SHALL use that file; `wallpaper set random` SHALL pick a new candidate of the current theme; `wallpaper set` without a value SHALL open a picker of the current theme's candidates. A file named `random` SHALL be given with a path, such as `./random`. Setting a wallpaper SHALL apply the current theme again with that wallpaper and save it in the state. `themectl wallpaper` without a subcommand SHALL print help.
 
 #### Scenario: Set a file
 - **WHEN** the user runs `themectl wallpaper set ~/pics/x.png`
 - **THEN** all targets run with `ctx.wallpaper` set to that file and the state records it
 
 #### Scenario: Wallpaper picker without a terminal
-- **WHEN** `themectl wallpaper` runs with stdout redirected
-- **THEN** it fails without prompting and suggests `themectl wallpaper set --random`
+- **WHEN** `themectl wallpaper set` runs with stdout redirected
+- **THEN** it fails without prompting and suggests `themectl wallpaper set random`
 
 #### Scenario: Relative file
 - **WHEN** the user runs `themectl wallpaper set x.png` in `~/pics`
@@ -72,6 +72,22 @@ Each target that ran SHALL get one line with its name and its outcome in words: 
 #### Scenario: Missing file
 - **WHEN** the file does not exist
 - **THEN** nothing runs and the message names the path
+
+#### Scenario: Random
+- **WHEN** the theme has two candidates and the user runs `themectl wallpaper set random`
+- **THEN** the candidate that is not the current wallpaper is applied
+
+#### Scenario: File named random
+- **WHEN** the user runs `themectl wallpaper set ./random` and that file exists
+- **THEN** that file is used, not a random candidate
+
+#### Scenario: No candidates
+- **WHEN** the theme has no wallpapers and the user runs `themectl wallpaper set random` or `themectl wallpaper set`
+- **THEN** nothing runs and the message suggests `themectl wallpaper set <file>`
+
+#### Scenario: Bare wallpaper
+- **WHEN** the user runs `themectl wallpaper`
+- **THEN** it prints the help of the group and opens no picker
 
 ### Requirement: Doctor
 `themectl doctor` SHALL show the config root, data folder, current theme, whether settings and the current theme load, and for each target its source (builtin, clone with short commit, or local path), whether it is enabled and active on this platform, whether `check` passes, and whether it supports the current theme, without running `apply` or `reset`. It SHALL warn about families in both theme folders. `--json` SHALL print the same data.
@@ -115,3 +131,14 @@ Each target that ran SHALL get one line with its name and its outcome in words: 
 #### Scenario: New machine before sync
 - **WHEN** the lockfile lists plugins that are not cloned yet
 - **THEN** the theme applies to the installed targets and one warning suggests `themectl sync`
+
+### Requirement: Wallpaper list
+`themectl wallpaper list [id]` (alias `ls`) SHALL print the absolute path of every wallpaper candidate of a theme, one per line (default: the current theme). `--json` SHALL print an array of `{ path }`.
+
+#### Scenario: Other theme
+- **WHEN** the user runs `themectl wallpaper ls nord/night`
+- **THEN** the candidates of `nord/night` are printed and nothing is applied
+
+#### Scenario: JSON without candidates
+- **WHEN** the theme has no wallpapers and the user runs `themectl wallpaper list --json`
+- **THEN** stdout is `[]` and the exit code is 0
