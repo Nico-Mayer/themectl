@@ -3,6 +3,8 @@ use std::process::ExitCode;
 use anyhow::{Context, bail};
 use serde::Deserialize;
 
+use super::feedback;
+
 const API: &str = "https://api.github.com/search/repositories";
 
 #[derive(Debug, Clone, Deserialize)]
@@ -26,11 +28,14 @@ struct Hit {
 
 pub fn search(query: Option<String>) -> anyhow::Result<ExitCode> {
     let query = query.unwrap_or_default();
-    let mut found = Vec::new();
-    for (kind, topic) in [("theme", "themectl-theme"), ("plugin", "themectl-plugin")] {
-        let body = fetch(&format!("topic:{topic} {query}"))?;
-        found.push((kind, parse(&body)?));
-    }
+    let found = feedback::wait("Searching GitHub", || -> anyhow::Result<_> {
+        let mut found = Vec::new();
+        for (kind, topic) in [("theme", "themectl-theme"), ("plugin", "themectl-plugin")] {
+            let body = fetch(&format!("topic:{topic} {query}"))?;
+            found.push((kind, parse(&body)?));
+        }
+        Ok(found)
+    })?;
     let hits = merge(found);
     if hits.is_empty() {
         println!("No themes or plugins found.");

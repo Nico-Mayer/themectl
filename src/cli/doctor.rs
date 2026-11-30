@@ -2,6 +2,7 @@ use std::process::ExitCode;
 
 use serde::Serialize;
 
+use super::feedback;
 use crate::core::apply::{self, Targets};
 use crate::core::dirs::Dirs;
 use crate::core::git;
@@ -94,8 +95,10 @@ fn build(dirs: &Dirs) -> Report {
         enabled: settings.plugins.as_deref(),
     };
     let diagnoses = match &theme {
-        Some(theme) => target::diagnose(&targets, &opts, |name| {
-            apply::input(name, theme, state.wallpaper.as_deref(), &settings, dirs)
+        Some(theme) => feedback::wait("Checking plugins", || {
+            target::diagnose(&targets, &opts, |name| {
+                apply::input(name, theme, state.wallpaper.as_deref(), &settings, dirs)
+            })
         }),
         None => Vec::new(),
     };

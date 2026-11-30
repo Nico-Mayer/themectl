@@ -5,7 +5,7 @@ use anyhow::{Context, bail};
 use clap::{Args, Subcommand};
 use serde::Serialize;
 
-use super::output;
+use super::{feedback, output};
 use crate::core::apply;
 use crate::core::dirs::Dirs;
 use crate::core::lock::Lock;
@@ -90,7 +90,9 @@ impl App {
     }
 
     fn run(&self, theme: &Theme, wallpaper: Option<PathBuf>) -> anyhow::Result<ExitCode> {
-        let outcomes = apply::apply(&self.dirs, &self.settings, &self.lock, theme, wallpaper)?;
+        let outcomes = feedback::wait(&format!("Applying {}", theme.id), || {
+            apply::apply(&self.dirs, &self.settings, &self.lock, theme, wallpaper)
+        })?;
         println!("Applied {}.", theme.id);
         if outcomes.is_empty() {
             println!("No plugin ran; run `themectl doctor` to see which ones are enabled.");

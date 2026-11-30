@@ -1,4 +1,5 @@
 pub mod doctor;
+pub mod feedback;
 pub mod install;
 pub mod output;
 pub mod plugin;

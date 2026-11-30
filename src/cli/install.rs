@@ -4,7 +4,7 @@ use std::process::ExitCode;
 
 use anyhow::{Context, bail};
 
-use super::output;
+use super::{feedback, output};
 use crate::core::dirs::Dirs;
 use crate::core::install::{self, Change, PluginInfo, Report, short};
 use crate::core::lock::{self, Kind, Lock};
@@ -41,6 +41,10 @@ pub fn trust_text(info: &PluginInfo) -> String {
     )
 }
 
+fn wait(title: &str, work: &mut (dyn FnMut() + Send)) {
+    feedback::wait(title, work)
+}
+
 fn ask(title: &str, description: &str) -> anyhow::Result<bool> {
     match demand::Confirm::new(title).description(description).run() {
         Ok(answer) => Ok(answer),
@@ -70,7 +74,8 @@ pub fn install(
         }
         ask(&format!("Install plugin {}?", info.manifest.name), &text)
     };
-    let Some(done) = install::install(&dirs, &mut lock, source, subdir, name, &mut trust)? else {
+    let Some(done) = install::install(&dirs, &mut lock, source, subdir, name, &mut trust, &wait)?
+    else {
         println!("Nothing was installed.");
         return Ok(ExitCode::SUCCESS);
     };
@@ -122,47 +127,65 @@ fn confirm_discard(yes: bool) -> impl FnMut(&Path) -> bool {
 
 pub fn update(name: Option<&str>, yes: bool) -> anyhow::Result<ExitCode> {
     let (dirs, mut lock, _held) = load()?;
-    let reports = install::update(&dirs, &mut lock, name, &mut confirm_discard(yes))?;
-    Ok(print_reports(&reports, "Nothing is installed from git."))
+    let width = label_width(&lock, name)?;
+    let reports = install::update(
+        &dirs,
+        &mut lock,
+        name,
+        &mut confirm_discard(yes),
+        &wait,
+        &mut |r| println!("{}", report_line(r, width)),
+    )?;
+    Ok(finish(&reports, "Nothing is installed from git."))
 }
 
 pub fn sync(yes: bool) -> anyhow::Result<ExitCode> {
     let (dirs, lock, _held) = load()?;
-    let reports = install::sync(&dirs, &lock, &mut confirm_discard(yes))?;
-    Ok(print_reports(
+    let width = label_width(&lock, None)?;
+    let reports = install::sync(&dirs, &lock, &mut confirm_discard(yes), &wait, &mut |r| {
+        println!("{}", report_line(r, width))
+    })?;
+    Ok(finish(
         &reports,
         "Nothing to sync: themectl.lock has no git entries.",
     ))
 }
 
-fn print_reports(reports: &[Report], empty: &str) -> ExitCode {
+fn label(kind: Kind, name: &str) -> String {
+    format!("{kind} {name}")
+}
+
+/// Lines print one by one, so the column width comes from the lock.
+fn label_width(lock: &Lock, only: Option<&str>) -> anyhow::Result<usize> {
+    Ok(install::git_entries(lock, only)?
+        .iter()
+        .map(|(kind, name, ..)| label(*kind, name).len())
+        .max()
+        .unwrap_or(0))
+}
+
+fn report_line(r: &Report, width: usize) -> String {
+    let status = match &r.change {
+        Change::UpToDate => "up to date".to_string(),
+        Change::Moved {
+            from: Some(from),
+            to,
+        } => format!("{} -> {}", short(from), short(to)),
+        Change::Moved { from: None, to } => format!("installed at {}", short(to)),
+        Change::Skipped(why) => format!("skipped: {why}"),
+        Change::Failed(why) => format!("failed: {why}"),
+    };
+    format!("{:<width$}  {status}", label(r.kind, &r.name))
+}
+
+fn finish(reports: &[Report], empty: &str) -> ExitCode {
     if reports.is_empty() {
         println!("{empty}");
-        return ExitCode::SUCCESS;
     }
-    let labels: Vec<String> = reports
+    if reports
         .iter()
-        .map(|r| format!("{} {}", r.kind, r.name))
-        .collect();
-    let width = labels.iter().map(String::len).max().unwrap_or(0);
-    let mut failed = false;
-    for (label, r) in labels.iter().zip(reports) {
-        let status = match &r.change {
-            Change::UpToDate => "up to date".to_string(),
-            Change::Moved {
-                from: Some(from),
-                to,
-            } => format!("{} -> {}", short(from), short(to)),
-            Change::Moved { from: None, to } => format!("installed at {}", short(to)),
-            Change::Skipped(why) => format!("skipped: {why}"),
-            Change::Failed(why) => {
-                failed = true;
-                format!("failed: {why}")
-            }
-        };
-        println!("{label:<width$}  {status}");
-    }
-    if failed {
+        .any(|r| matches!(r.change, Change::Failed(_)))
+    {
         ExitCode::FAILURE
     } else {
         ExitCode::SUCCESS
@@ -186,5 +209,42 @@ mod tests {
             manifest: m,
         };
         insta::assert_snapshot!(trust_text(&info));
+    }
+
+    #[test]
+    fn result_lines_align_before_all_reports_exist() {
+        let mut lock = Lock::default();
+        for name in ["nord", "rose-pine"] {
+            lock.themes.insert(
+                name.into(),
+                lock::Entry::Git {
+                    url: format!("https://github.com/x/{name}"),
+                    subdir: None,
+                    commit: "3f2a9c1b3f2a9c1b".into(),
+                },
+            );
+        }
+        let width = label_width(&lock, None).unwrap();
+        let line = |name: &str, change| {
+            let report = Report {
+                kind: Kind::Theme,
+                name: name.into(),
+                change,
+            };
+            report_line(&report, width)
+        };
+        assert_eq!(
+            line("nord", Change::UpToDate),
+            "theme nord       up to date"
+        );
+        assert_eq!(
+            line("rose-pine", Change::Skipped("why".into())),
+            "theme rose-pine  skipped: why"
+        );
+        assert_eq!(
+            label_width(&lock, Some("nord")).unwrap(),
+            "theme nord".len()
+        );
+        assert!(label_width(&lock, Some("nope")).is_err());
     }
 }

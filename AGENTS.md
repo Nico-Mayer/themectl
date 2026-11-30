@@ -49,6 +49,8 @@ Use `/opsx:explore` to think a topic through first.
 ## Conventions
 
 - User-facing text follows `openspec/specs/user-facing-copy/spec.md`.
+- A command that waits on the network or on plugin code follows
+  `openspec/specs/operation-feedback/spec.md`.
 - Changed user-facing behavior: update `README.md` (users),
   `docs/themes.md` (theme authors) or `docs/plugins.md` (plugin authors).
 - Designs and tasks cover macOS, Linux and Windows.

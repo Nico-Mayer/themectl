@@ -25,6 +25,20 @@ pub struct Installed {
 
 pub type Trust<'a> = &'a mut dyn FnMut(&PluginInfo) -> anyhow::Result<bool>;
 pub type ConfirmDiscard<'a> = &'a mut dyn FnMut(&Path) -> bool;
+/// Runs the work once; the caller may show the title while it runs.
+pub type Wait<'a> = &'a dyn Fn(&str, &mut (dyn FnMut() + Send));
+pub type OnReport<'a> = &'a mut dyn FnMut(&Report);
+
+fn waited<T: Send>(wait: Wait, title: &str, work: impl FnOnce() -> T + Send) -> T {
+    let mut work = Some(work);
+    let mut out = None;
+    wait(title, &mut || {
+        if let Some(work) = work.take() {
+            out = Some(work());
+        }
+    });
+    out.expect("wait runs the work")
+}
 
 pub fn short(commit: &str) -> &str {
     &commit[..7.min(commit.len())]
@@ -68,9 +82,10 @@ pub fn install(
     subdir: Option<&str>,
     name: Option<&str>,
     trust: Trust,
+    wait: Wait,
 ) -> anyhow::Result<Option<Installed>> {
     if source.starts_with("https://") || source.starts_with("file://") {
-        return install_git(dirs, lock, source, subdir, name, trust);
+        return install_git(dirs, lock, source, subdir, name, trust, wait);
     }
     if source.contains("://") || source.starts_with("git@") {
         bail!("cannot install from \"{source}\"; use an https:// url");
@@ -88,13 +103,15 @@ fn install_git(
     subdir: Option<&str>,
     name: Option<&str>,
     trust: Trust,
+    wait: Wait,
 ) -> anyhow::Result<Option<Installed>> {
     if let Some(s) = subdir {
         lock::check_subdir(s)?;
     }
     let tmp = temp_dir(dirs)?;
     let dir = tmp.0.clone().expect("temp dir is set");
-    let commit = git::fetch_into(&dir, url, "HEAD")?;
+    let title = format!("Downloading {}", name_from_url(url));
+    let commit = waited(wait, &title, || git::fetch_into(&dir, url, "HEAD"))?;
     let root = subdir.map_or(dir.clone(), |s| dir.join(s));
     let folder = subdir.unwrap_or("the repository root");
     let (is_theme, is_plugin) = (
@@ -295,6 +312,8 @@ pub fn update(
     lock: &mut Lock,
     only: Option<&str>,
     confirm: ConfirmDiscard,
+    wait: Wait,
+    on_report: OnReport,
 ) -> anyhow::Result<Vec<Report>> {
     let selected = git_entries(lock, only)?;
     let mut reports = Vec::new();
@@ -302,9 +321,12 @@ pub fn update(
         let dir = lock::clone_dir(dirs, kind, &name);
         let change = match ready(&dir, confirm) {
             Err(change) => change,
-            Ok(()) => match update_one(kind, &name, &url, subdir.as_deref(), &commit, &dir) {
+            Ok(()) => match waited(wait, &format!("Checking {kind} {name}"), || {
+                update_one(kind, &name, &url, subdir.as_deref(), &commit, &dir)
+            }) {
                 Ok(Some(new)) => {
                     set_commit(lock, kind, &name, &new);
+                    lock.save(&dirs.lock_file())?;
                     Change::Moved {
                         from: Some(commit),
                         to: new,
@@ -314,7 +336,9 @@ pub fn update(
                 Err(e) => Change::Failed(format!("{e:#}")),
             },
         };
-        reports.push(Report { kind, name, change });
+        let report = Report { kind, name, change };
+        on_report(&report);
+        reports.push(report);
     }
     lock.save(&dirs.lock_file())?;
     Ok(reports)
@@ -363,12 +387,19 @@ fn update_one(
 }
 
 /// Brings every git entry to its pinned commit.
-pub fn sync(dirs: &Dirs, lock: &Lock, confirm: ConfirmDiscard) -> anyhow::Result<Vec<Report>> {
+pub fn sync(
+    dirs: &Dirs,
+    lock: &Lock,
+    confirm: ConfirmDiscard,
+    wait: Wait,
+    on_report: OnReport,
+) -> anyhow::Result<Vec<Report>> {
     let mut reports = Vec::new();
     for (kind, name, url, _, commit) in git_entries(lock, None)? {
         let dir = lock::clone_dir(dirs, kind, &name);
+        let title = format!("Installing {kind} {name}");
         let change = if !dir.exists() {
-            match git::fetch_into(&dir, &url, &commit) {
+            match waited(wait, &title, || git::fetch_into(&dir, &url, &commit)) {
                 Ok(_) => Change::Moved {
                     from: None,
                     to: commit,
@@ -383,9 +414,9 @@ pub fn sync(dirs: &Dirs, lock: &Lock, confirm: ConfirmDiscard) -> anyhow::Result
                 Err(change) => change,
                 Ok(()) => match git::head(&dir) {
                     Ok(head) if head == commit => Change::UpToDate,
-                    head => match git::fetch(&dir, &url, &commit)
-                        .and_then(|_| git::checkout(&dir, &commit))
-                    {
+                    head => match waited(wait, &title, || {
+                        git::fetch(&dir, &url, &commit).and_then(|_| git::checkout(&dir, &commit))
+                    }) {
                         Ok(()) => Change::Moved {
                             from: head.ok(),
                             to: commit,
@@ -395,7 +426,9 @@ pub fn sync(dirs: &Dirs, lock: &Lock, confirm: ConfirmDiscard) -> anyhow::Result
                 },
             }
         };
-        reports.push(Report { kind, name, change });
+        let report = Report { kind, name, change };
+        on_report(&report);
+        reports.push(report);
     }
     Ok(reports)
 }
@@ -425,9 +458,9 @@ fn ready(dir: &Path, confirm: ConfirmDiscard) -> Result<(), Change> {
     }
 }
 
-type GitEntry = (Kind, String, String, Option<String>, String);
+pub(crate) type GitEntry = (Kind, String, String, Option<String>, String);
 
-fn git_entries(lock: &Lock, only: Option<&str>) -> anyhow::Result<Vec<GitEntry>> {
+pub(crate) fn git_entries(lock: &Lock, only: Option<&str>) -> anyhow::Result<Vec<GitEntry>> {
     let out: Vec<GitEntry> = lock
         .entries()
         .filter(|(_, n, _)| only.is_none_or(|o| o == n.as_str()))
