@@ -1,9 +1,9 @@
 # themectl
 
-CLI that applies a `family/variant` theme to many tools in one pass. Rust,
-in alpha (`0.x`), released from `main`; breaking changes are allowed and
-bump the minor version. The core supports no apps itself: app support
-comes from JS plugins.
+CLI that applies a theme (`name` or `name:variant`) to many tools in one
+pass. Rust, in alpha (`0.x`), released from `main`; breaking changes are
+allowed and bump the minor version. The core supports no apps itself: app
+support comes from JS plugins.
 
 ## Setup
 
@@ -94,7 +94,7 @@ Not covered by specs; the reasons are in the archived designs.
 ## Ecosystem
 
 - This repo is `Nico-Mayer/themectl`; the theme schema URL depends on that
-  path. The GitHub org `themectl` holds the theme family repos (topic
+  path. The GitHub org `themectl` holds the theme repos (topic
   `themectl-theme`) and one repo per plugin (topic `themectl-plugin`):
   `ghostty`, `helix`, `zed`, `windows-terminal`, `yazi`, `eza`.
 - Plugin repos come from the template `Nico-Mayer/agentic-template` and

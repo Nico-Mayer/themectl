@@ -1,34 +1,21 @@
 use std::path::{Path, PathBuf};
 
-use super::dirs::Dirs;
-use super::store::{Appearance, Store, Theme, valid_name};
+use super::store::{Appearance, Theme};
 
 /// Wallpaper files for `theme`, sorted and without duplicates.
-pub fn candidates(theme: &Theme, dirs: &Dirs, store: &Store) -> Vec<PathBuf> {
-    let mut out = files(&theme.variant_dir().join("wallpaper"));
-    let mut shared = vec![theme.family_dir.join("wallpaper")];
-    for source in &theme.wallpaper_sources {
-        match source.split_once('/') {
-            Some((family, variant)) if valid_name(variant) => {
-                if let Some(dir) = store.family_dir(family) {
-                    shared.push(dir.join(variant).join("wallpaper"));
-                }
-            }
-            None if valid_name(source) => shared.push(dirs.shared_wallpapers().join(source)),
-            _ => tracing::warn!(
-                "theme {}: wallpaper source \"{source}\" is not a theme id or folder name",
-                theme.id
-            ),
-        }
-    }
+pub fn candidates(theme: &Theme) -> Vec<PathBuf> {
+    let mut out = theme
+        .variant_dir
+        .as_ref()
+        .map(|dir| files(&dir.join("wallpaper")))
+        .unwrap_or_default();
+    let shared = theme.dir.join("wallpaper");
     let fitting = match theme.appearance {
         Appearance::Light => "light",
         Appearance::Dark => "dark",
     };
-    for dir in shared {
-        out.extend(files(&dir));
-        out.extend(files(&dir.join(fitting)));
-    }
+    out.extend(files(&shared));
+    out.extend(files(&shared.join(fitting)));
     out.sort();
     out.dedup();
     out
@@ -70,8 +57,9 @@ pub fn pick(candidates: &[PathBuf], current: Option<&Path>) -> Option<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::core::dirs::Dirs;
     use crate::core::store::Store;
-    use crate::core::store::tests::{catppuccin, write_family};
+    use crate::core::store::tests::{catppuccin, everforest, write_theme};
 
     fn touch(path: PathBuf) -> PathBuf {
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
@@ -87,45 +75,39 @@ mod tests {
     }
 
     #[test]
-    fn folders_and_appearance_subfolders() {
+    fn variant_and_theme_folders() {
         let tmp = tempfile::tempdir().unwrap();
         let dirs = Dirs::under(tmp.path());
-        let fam = write_family(&dirs.own_themes(), "catppuccin", &catppuccin());
-        let nord = write_family(&dirs.cloned_themes(), "nord", &catppuccin());
-        touch(fam.join("latte/wallpaper/own.png"));
-        touch(fam.join("latte/wallpaper/dark/still-own.png"));
-        touch(fam.join("wallpaper/light/a.png"));
-        touch(fam.join("wallpaper/dark/b.png"));
-        touch(fam.join("wallpaper/c.JPG"));
-        touch(fam.join("wallpaper/README.md"));
-        touch(dirs.shared_wallpapers().join("city/d.jpeg"));
-        touch(dirs.shared_wallpapers().join("city/dark/e.png"));
-        touch(nord.join("polar/wallpaper/f.png"));
+        let cat = write_theme(&dirs.own_themes(), "catppuccin", &catppuccin());
+        let nord = write_theme(&dirs.own_themes(), "nord", &catppuccin());
+        touch(cat.join("latte/wallpaper/own.png"));
+        touch(cat.join("latte/wallpaper/dark/still-own.png"));
+        touch(cat.join("wallpaper/light/a.png"));
+        touch(cat.join("wallpaper/dark/b.png"));
+        touch(cat.join("wallpaper/c.JPG"));
+        touch(cat.join("wallpaper/README.md"));
+        touch(cat.join("mocha/wallpaper/other-variant.png"));
+        touch(nord.join("latte/wallpaper/other-theme.png"));
+        touch(tmp.path().join("config/shared_wallpapers/d.png"));
 
-        let store = Store::new(&dirs, &crate::core::store::tests::locked(&["nord"]));
-        let mut latte = store.resolve("catppuccin/latte").unwrap();
-        latte.wallpaper_sources.push("nord/polar".into());
-        latte.wallpaper_sources.push("missing".into());
-        latte.wallpaper_sources.push("../../outside".into());
-        touch(tmp.path().join("outside/wallpaper/g.png"));
-        touch(tmp.path().join("config/outside/h.png"));
-        let found = names(&candidates(&latte, &dirs, &store));
-        for want in ["own.png", "a.png", "c.JPG", "d.jpeg", "f.png"] {
-            assert!(
-                found.contains(&want.to_string()),
-                "{want} missing in {found:?}"
-            );
-        }
-        for not in [
-            "b.png",
-            "e.png",
-            "README.md",
-            "still-own.png",
-            "g.png",
-            "h.png",
-        ] {
-            assert!(!found.contains(&not.to_string()), "{not} in {found:?}");
-        }
+        let store = Store::new(&dirs, &Default::default());
+        let mut found = names(&candidates(&store.resolve("catppuccin:latte").unwrap()));
+        found.sort();
+        assert_eq!(found, ["a.png", "c.JPG", "own.png"]);
+    }
+
+    #[test]
+    fn theme_without_variants() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dirs = Dirs::under(tmp.path());
+        let dir = write_theme(&dirs.own_themes(), "everforest", &everforest());
+        touch(dir.join("wallpaper/a.png"));
+        touch(dir.join("wallpaper/dark/b.png"));
+        touch(dir.join("wallpaper/light/c.png"));
+        let store = Store::new(&dirs, &Default::default());
+        let mut found = names(&candidates(&store.resolve("everforest").unwrap()));
+        found.sort();
+        assert_eq!(found, ["a.png", "b.png"]);
     }
 
     #[test]

@@ -444,7 +444,7 @@ fn asset_from_theme_folders() {
            const v = fs.read(asset('nvim.lua', { from: 'theme' }));
            const f = fs.read(asset('eza.yml', { from: 'theme' }));
            let missing = false;
-           try { asset('x.toml', { from: 'theme' }); } catch (e) { missing = String(e).includes('x.toml') && String(e).includes('catppuccin/latte'); }
+           try { asset('x.toml', { from: 'theme' }); } catch (e) { missing = String(e).includes('x.toml') && String(e).includes('catppuccin:latte'); }
            return v === 'v' && f === 'f' && missing;
          }
          export function apply() {}",
@@ -453,7 +453,46 @@ fn asset_from_theme_folders() {
     let env = Env {
         assets: PathBuf::new(),
         theme_dirs: vec![variant, fam.path().to_path_buf()],
-        theme_id: "catppuccin/latte".into(),
+        theme_id: "catppuccin:latte".into(),
+    };
+    let path = std::path::absolute(dir.path()).unwrap();
+    let mut hooks = JsHooks::load(&path, "a", &env, soon()).unwrap();
+    assert_eq!(hooks.supports(&test_ctx(None), soon()).unwrap(), Some(true));
+}
+
+#[test]
+fn ctx_theme_has_id_and_appearance_only() {
+    let dir = plugin(
+        "a",
+        "export function supports(ctx) {
+           const keys = Object.keys(ctx.theme).sort().join(',');
+           return keys === 'appearance,id' && ctx.theme.id === 'test:dark';
+         }
+         export function apply() {}",
+        &[],
+    );
+    let path = std::path::absolute(dir.path()).unwrap();
+    let mut hooks = JsHooks::load(&path, "a", &Env::default(), soon()).unwrap();
+    assert_eq!(hooks.supports(&test_ctx(None), soon()).unwrap(), Some(true));
+}
+
+#[test]
+fn asset_from_a_theme_without_variants() {
+    let theme = tempfile::tempdir().unwrap();
+    std::fs::write(theme.path().join("nvim.lua"), "t").unwrap();
+    let dir = plugin(
+        "a",
+        "import { asset, fs } from 'themectl';
+         export function supports() {
+           return fs.read(asset('nvim.lua', { from: 'theme' })) === 't';
+         }
+         export function apply() {}",
+        &[],
+    );
+    let env = Env {
+        assets: PathBuf::new(),
+        theme_dirs: vec![theme.path().to_path_buf()],
+        theme_id: "everforest".into(),
     };
     let path = std::path::absolute(dir.path()).unwrap();
     let mut hooks = JsHooks::load(&path, "a", &env, soon()).unwrap();

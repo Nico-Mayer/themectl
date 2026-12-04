@@ -2,7 +2,7 @@ use anyhow::{Context, bail};
 use jiff::civil::Time;
 use jiff::{Timestamp, ZonedDateTime};
 
-use super::store::{Appearance, Store, Theme};
+use super::store::{self, Appearance, Store, Theme};
 
 /// `[schedule]` in `themectl.toml`.
 #[derive(Debug, Clone, PartialEq)]
@@ -142,11 +142,11 @@ fn parse_time(name: &str, value: &toml::Value) -> anyhow::Result<Time> {
 fn parse_choice(name: &str, value: toml::Value) -> anyhow::Result<Choice> {
     let bad = || {
         anyhow::anyhow!(
-            "schedule.{name}.theme must be a theme id like \"nord/night\", \"random\" or a list of ids"
+            "schedule.{name}.theme must be a theme id (name or name:variant, like \"nord:night\"), \"random\" or a list of ids"
         )
     };
     let id = |v: toml::Value| match v {
-        toml::Value::String(s) if is_id(&s) => Ok(s),
+        toml::Value::String(s) if s != "random" && store::parse_id(&s).is_some() => Ok(s),
         _ => Err(bad()),
     };
     match value {
@@ -156,10 +156,6 @@ fn parse_choice(name: &str, value: toml::Value) -> anyhow::Result<Choice> {
         )),
         other => Ok(Choice::Id(id(other)?)),
     }
-}
-
-fn is_id(s: &str) -> bool {
-    matches!(s.split_once('/'), Some((f, v)) if !f.is_empty() && !v.is_empty() && !v.contains('/'))
 }
 
 fn on_day(day: jiff::civil::Date, at: Time, now: &ZonedDateTime) -> anyhow::Result<ZonedDateTime> {
@@ -229,7 +225,7 @@ mod tests {
         format!("{:#}", parse(text).unwrap_err())
     }
 
-    const BASIC: &str = "light = { at = \"07:00\", theme = \"random\" }\ndark = { at = \"19:00\", theme = [\"nord/night\", \"tokyo-night/storm\"] }\n";
+    const BASIC: &str = "light = { at = \"07:00\", theme = \"random\" }\ndark = { at = \"19:00\", theme = [\"nord:night\", \"tokyo-night:storm\"] }\n";
 
     fn at(s: &str) -> ZonedDateTime {
         s.parse().unwrap()
@@ -261,10 +257,10 @@ mod tests {
         assert_eq!(s.light.theme, Choice::Random);
         assert_eq!(
             s.dark.theme,
-            Choice::List(vec!["nord/night".into(), "tokyo-night/storm".into()])
+            Choice::List(vec!["nord:night".into(), "tokyo-night:storm".into()])
         );
-        let single = parse("light = { at = \"06:30\", theme = \"nord/day\" }\ndark = { at = \"23:59\", theme = \"nord/night\" }").unwrap();
-        assert_eq!(single.light.theme, Choice::Id("nord/day".into()));
+        let single = parse("light = { at = \"06:30\", theme = \"nord:day\" }\ndark = { at = \"23:59\", theme = \"nord:night\" }").unwrap();
+        assert_eq!(single.light.theme, Choice::Id("nord:day".into()));
     }
 
     #[test]
@@ -288,9 +284,22 @@ mod tests {
 
     #[test]
     fn bad_themes_and_keys() {
-        for theme in ["\"nord\"", "[]", "[\"random\"]", "1", "\"a/b/c\""] {
+        for theme in ["[]", "[\"random\"]", "1", "\"a:b:c\"", "\"nord/night\""] {
             let e = err(&BASIC.replace("\"random\"", theme));
             assert!(e.contains("schedule.light.theme"), "{theme}: {e}");
+        }
+        let e = err(&BASIC.replace("\"random\"", "\"nord/night\""));
+        assert!(e.contains("name or name:variant"), "{e}");
+        for theme in [
+            "\"nord\"",
+            "\"everforest\"",
+            "\"nord:night\"",
+            "[\"nord\", \"x:y\"]",
+        ] {
+            assert!(
+                parse(&BASIC.replace("\"random\"", theme)).is_ok(),
+                "{theme}"
+            );
         }
         assert!(err(&format!("{BASIC}noon = 1\n")).contains("schedule.noon"));
         let e = err(&BASIC.replace("theme = \"random\"", "theme = \"random\", when = 1"));
@@ -362,7 +371,7 @@ mod tests {
         use crate::core::{dirs::Dirs, lock::Lock, store::tests};
         let tmp = tempfile::tempdir().unwrap();
         let dirs = Dirs::under(tmp.path());
-        tests::write_family(&dirs.own_themes(), "catppuccin", &tests::catppuccin());
+        tests::write_theme(&dirs.own_themes(), "catppuccin", &tests::catppuccin());
         let store = Store::new(&dirs, &Lock::default());
         (tmp, store)
     }
@@ -370,37 +379,37 @@ mod tests {
     #[test]
     fn choose_by_id_random_and_list() {
         let (_tmp, store) = store();
-        let id = Choice::Id("catppuccin/latte".into());
+        let id = Choice::Id("catppuccin:latte".into());
         let t = choose(&store, &id, Appearance::Dark, None).unwrap();
-        assert_eq!(t.id, "catppuccin/latte");
+        assert_eq!(t.id, "catppuccin:latte");
 
         let t = choose(&store, &Choice::Random, Appearance::Light, None).unwrap();
-        assert_eq!(t.id, "catppuccin/latte");
+        assert_eq!(t.id, "catppuccin:latte");
 
         let list = Choice::List(vec![
-            "catppuccin/mocha".into(),
-            "gone/x".into(),
-            "catppuccin/latte".into(),
+            "catppuccin:mocha".into(),
+            "gone:x".into(),
+            "catppuccin:latte".into(),
         ]);
         for _ in 0..20 {
-            let t = choose(&store, &list, Appearance::Dark, Some("catppuccin/mocha")).unwrap();
-            assert_eq!(t.id, "catppuccin/latte");
+            let t = choose(&store, &list, Appearance::Dark, Some("catppuccin:mocha")).unwrap();
+            assert_eq!(t.id, "catppuccin:latte");
         }
-        let only_current = Choice::List(vec!["catppuccin/mocha".into()]);
+        let only_current = Choice::List(vec!["catppuccin:mocha".into()]);
         let t = choose(
             &store,
             &only_current,
             Appearance::Dark,
-            Some("catppuccin/mocha"),
+            Some("catppuccin:mocha"),
         )
         .unwrap();
-        assert_eq!(t.id, "catppuccin/mocha");
+        assert_eq!(t.id, "catppuccin:mocha");
     }
 
     #[test]
     fn choose_nothing_resolves() {
         let (_tmp, store) = store();
-        let list = Choice::List(vec!["gone/x".into()]);
+        let list = Choice::List(vec!["gone:x".into()]);
         let e = choose(&store, &list, Appearance::Dark, None)
             .unwrap_err()
             .to_string();

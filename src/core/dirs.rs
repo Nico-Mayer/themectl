@@ -55,10 +55,6 @@ impl Dirs {
         self.data.join("state.toml")
     }
 
-    pub fn shared_wallpapers(&self) -> PathBuf {
-        self.config.join("shared_wallpapers")
-    }
-
     pub fn assets(&self) -> PathBuf {
         self.cache.join("assets")
     }

@@ -3,13 +3,8 @@ source: src/core/store.rs
 expression: "serde_json::to_string_pretty(&latte).unwrap()"
 ---
 {
-  "id": "catppuccin/latte",
-  "family": "catppuccin",
-  "variant": "latte",
+  "id": "catppuccin:latte",
   "appearance": "light",
-  "wallpaper_sources": [
-    "city"
-  ],
   "palette": {
     "accent": "#cba6f7",
     "accent_foreground": "#4c4f69",

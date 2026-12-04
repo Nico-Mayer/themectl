@@ -20,7 +20,7 @@ pub struct Installed {
     pub name: String,
     pub commit: Option<String>,
     /// Theme ids, for the "run `themectl set`" hint.
-    pub variants: Vec<String>,
+    pub ids: Vec<String>,
 }
 
 pub type Trust<'a> = &'a mut dyn FnMut(&PluginInfo) -> anyhow::Result<bool>;
@@ -162,7 +162,7 @@ fn install_git(
         root.join("plugin.toml").is_file(),
     );
 
-    let (kind, name, variants) = match (is_theme, is_plugin) {
+    let (kind, name, ids) = match (is_theme, is_plugin) {
         (true, true) => bail!("{url} has both theme.toml and plugin.toml in {folder}"),
         (false, false) => bail!("{url} has no theme.toml or plugin.toml in {folder}"),
         (true, false) => {
@@ -174,8 +174,8 @@ fn install_git(
                 None => name_from_url(url),
             };
             check_new_theme(dirs, lock, &name)?;
-            let variants = store::resolvable_variants(&name, &root)?;
-            (Kind::Theme, name, variants)
+            let ids = store::resolvable_ids(&name, &root)?;
+            (Kind::Theme, name, ids)
         }
         (false, true) => {
             if name.is_some() {
@@ -216,7 +216,7 @@ fn install_git(
         kind,
         name,
         commit: Some(commit),
-        variants,
+        ids,
     }))
 }
 
@@ -256,7 +256,7 @@ fn install_local(
         kind: Kind::Plugin,
         name,
         commit: None,
-        variants: Vec::new(),
+        ids: Vec::new(),
     }))
 }
 
@@ -273,11 +273,14 @@ fn check_new_theme(dirs: &Dirs, lock: &Lock, name: &str) -> anyhow::Result<()> {
     if !store::valid_name(name) {
         bail!("\"{name}\" is not a valid theme name; choose one with --name");
     }
+    if !store::theme_name_allowed(name) {
+        bail!("\"{name}\" is not allowed as a theme name; choose another with --name");
+    }
     if lock.themes.contains_key(name) {
         bail!("theme {name} is already installed; run `themectl update {name}`");
     }
     if dirs.own_themes().join(name).join("theme.toml").is_file() {
-        bail!("you already have a theme family named {name}; choose another name with --name");
+        bail!("you already have a theme named {name}; choose another name with --name");
     }
     check_free(&lock::clone_dir(dirs, Kind::Theme, name))
 }

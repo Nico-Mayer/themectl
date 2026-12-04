@@ -12,7 +12,6 @@ pub const RESERVED_NAMES: &[&str] = &[
     "palette",
     "plugins",
     "schedule",
-    "wallpaper_sources",
     "defaults",
     "variants",
 ];
@@ -200,8 +199,10 @@ mod tests {
 
     #[test]
     fn reserved_name() {
-        let err = parse(&MINIMAL.replace("ghostty", "palette")).unwrap_err();
-        assert!(err[0].contains("reserved"), "{err:?}");
+        for name in ["palette", "defaults", "variants"] {
+            let err = parse(&MINIMAL.replace("ghostty", name)).unwrap_err();
+            assert!(err[0].contains("reserved"), "{name}: {err:?}");
+        }
     }
 
     #[test]

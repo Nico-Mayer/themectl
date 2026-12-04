@@ -9,18 +9,18 @@ struct Env {
 }
 
 impl Env {
-    /// A config with one theme family and the example plugin. The enable
+    /// A config with one theme with variants and the example plugin. The enable
     /// list leaves out the builtins so tests never touch the real desktop.
     fn new() -> Self {
         let env = Self {
             tmp: tempfile::tempdir().unwrap(),
         };
-        let fam = env.config().join("themes/catppuccin");
-        std::fs::create_dir_all(&fam).unwrap();
+        let theme = env.config().join("themes/catppuccin");
+        std::fs::create_dir_all(&theme).unwrap();
         std::fs::write(
-            fam.join("theme.toml"),
+            theme.join("theme.toml"),
             format!(
-                "[defaults]\nappearance = \"dark\"\n\n[defaults.palette]\n{PALETTE}\n[variants.mocha]\n\n[variants.frappe]\n\n[variants.latte]\nappearance = \"light\"\n\n[variants.latte.palette]\nbackground = \"#eff1f5\"\nforeground = \"#4c4f69\"\n"
+                "appearance = \"dark\"\n\n[palette]\n{PALETTE}\n[variants.mocha]\n\n[variants.frappe]\n\n[variants.latte]\nappearance = \"light\"\n\n[variants.latte.palette]\nbackground = \"#eff1f5\"\nforeground = \"#4c4f69\"\n"
             ),
         )
         .unwrap();
@@ -105,7 +105,7 @@ fn list_and_current() {
 
     let (ok, out, _) = env.cmd(&["list"]);
     assert!(
-        ok && out.contains("catppuccin/latte") && out.contains("light"),
+        ok && out.contains("catppuccin:latte") && out.contains("light"),
         "{out}"
     );
 
@@ -113,8 +113,10 @@ fn list_and_current() {
     assert!(ok);
     let v: serde_json::Value = serde_json::from_str(&json).unwrap();
     assert_eq!(v.as_array().unwrap().len(), 1);
-    assert_eq!(v[0]["id"], "catppuccin/latte");
+    assert_eq!(v[0]["id"], "catppuccin:latte");
     assert_eq!(v[0]["current"], false);
+    let keys: Vec<_> = v[0].as_object().unwrap().keys().cloned().collect();
+    assert_eq!(keys, ["appearance", "current", "id"]);
 
     std::fs::remove_dir_all(env.config().join("themes")).unwrap();
     let (_, out, _) = env.cmd(&["list", "--light"]);
@@ -124,15 +126,15 @@ fn list_and_current() {
 #[test]
 fn set_theme() {
     let env = Env::new();
-    let (ok, out, err) = env.cmd(&["set", "catppuccin/latte"]);
+    let (ok, out, err) = env.cmd(&["set", "catppuccin:latte"]);
     assert!(ok, "{out}{err}");
-    assert!(out.contains("Applied catppuccin/latte."), "{out}");
+    assert!(out.contains("Applied catppuccin:latte."), "{out}");
     assert!(out.contains("example-terminal  updated"), "{out}");
     assert!(env.terminal().join("themes/themectl.toml").is_file());
-    assert!(env.state().contains("catppuccin/latte"));
+    assert!(env.state().contains("catppuccin:latte"));
 
     let (_, out, _) = env.cmd(&["current"]);
-    assert_eq!(out.trim(), "catppuccin/latte");
+    assert_eq!(out.trim(), "catppuccin:latte");
     let (_, json, _) = env.cmd(&["current", "--json"]);
     let v: serde_json::Value = serde_json::from_str(&json).unwrap();
     assert_eq!(v["appearance"], "light");
@@ -140,18 +142,18 @@ fn set_theme() {
     let (_, out, _) = env.cmd(&["list"]);
     let line = out
         .lines()
-        .find(|l| l.starts_with("catppuccin/latte"))
+        .find(|l| l.starts_with("catppuccin:latte"))
         .unwrap();
     assert!(line.ends_with("current"), "{out}");
 
-    let (ok, out, _) = env.cmd(&["set", "catppuccin/latte"]);
+    let (ok, out, _) = env.cmd(&["set", "catppuccin:latte"]);
     assert!(ok && out.contains("example-terminal  unchanged"), "{out}");
 
     for alias in ["use", "apply"] {
-        let (ok, _, err) = env.cmd(&[alias, "catppuccin/mocha"]);
+        let (ok, _, err) = env.cmd(&[alias, "catppuccin:mocha"]);
         assert!(!ok && err.contains("unrecognized subcommand"), "{err}");
     }
-    assert!(env.state().contains("catppuccin/latte"));
+    assert!(env.state().contains("catppuccin:latte"));
 
     let (ok, _, err) = env.cmd(&["list", "-l"]);
     assert!(!ok && err.contains("unexpected argument"), "{err}");
@@ -160,9 +162,16 @@ fn set_theme() {
 #[test]
 fn set_errors() {
     let env = Env::new();
-    let (ok, _, err) = env.cmd(&["set", "nope/x"]);
+    let (ok, _, err) = env.cmd(&["set", "nope:x"]);
     assert!(
-        !ok && err.contains("nope") && err.contains("themectl list"),
+        !ok && err.contains("nope:x") && err.contains("themectl list"),
+        "{err}"
+    );
+    assert!(env.state().is_empty());
+
+    let (ok, _, err) = env.cmd(&["set", "catppuccin/latte"]);
+    assert!(
+        !ok && err.contains("catppuccin/latte") && err.contains("themectl list"),
         "{err}"
     );
     assert!(env.state().is_empty());
@@ -170,17 +179,17 @@ fn set_errors() {
     let (ok, _, err) = env.cmd(&["set"]);
     assert!(!ok && err.contains("themectl list"), "{err}");
 
-    let (ok, _, err) = env.cmd(&["set", "catppuccin/latte", "--dark"]);
+    let (ok, _, err) = env.cmd(&["set", "catppuccin:latte", "--dark"]);
     assert!(!ok && err.contains("set random"), "{err}");
 }
 
 #[test]
 fn set_random() {
     let env = Env::new();
-    env.cmd(&["set", "catppuccin/mocha"]);
+    env.cmd(&["set", "catppuccin:mocha"]);
     let (ok, out, _) = env.cmd(&["set", "random", "--dark"]);
     assert!(ok, "{out}");
-    assert!(out.contains("Applied catppuccin/frappe."), "{out}");
+    assert!(out.contains("Applied catppuccin:frappe."), "{out}");
 }
 
 #[test]
@@ -200,7 +209,7 @@ fn partial_failure_exits_1() {
     .unwrap();
     env.settings(", \"bad\", \"nope\"");
     env.lock(&[("plugins", "bad")]);
-    let (ok, out, err) = env.cmd(&["set", "catppuccin/mocha"]);
+    let (ok, out, err) = env.cmd(&["set", "catppuccin:mocha"]);
     assert!(!ok);
     assert!(out.contains("bad               failed: boom"), "{out}");
     assert!(out.contains("example-terminal  updated"), "{out}");
@@ -208,7 +217,7 @@ fn partial_failure_exits_1() {
         err.contains("\"nope\"") && err.contains("not installed"),
         "{err}"
     );
-    assert!(env.state().contains("catppuccin/mocha"));
+    assert!(env.state().contains("catppuccin:mocha"));
 }
 
 #[test]
@@ -219,7 +228,7 @@ fn refresh_keeps_wallpaper() {
     for name in ["a.png", "b.png", "c.png"] {
         std::fs::write(walls.join(name), "x").unwrap();
     }
-    env.cmd(&["set", "catppuccin/mocha"]);
+    env.cmd(&["set", "catppuccin:mocha"]);
     let before = env.state();
     assert!(before.contains("wallpaper"), "{before}");
     let (ok, out, _) = env.cmd(&["refresh"]);
@@ -228,7 +237,7 @@ fn refresh_keeps_wallpaper() {
 
     let (ok, out, _) = env.cmd(&["wallpaper", "list"]);
     assert!(ok && out.lines().count() == 3, "{out}");
-    let (ok, ls, _) = env.cmd(&["wallpaper", "ls", "catppuccin/mocha"]);
+    let (ok, ls, _) = env.cmd(&["wallpaper", "ls", "catppuccin:mocha"]);
     assert!(ok);
     assert_eq!(ls, out);
     let (ok, json, _) = env.cmd(&["wallpaper", "list", "--json"]);
@@ -253,11 +262,11 @@ fn refresh_keeps_wallpaper() {
 #[test]
 fn wallpaper_set_random() {
     let env = Env::new();
-    let (ok, json, _) = env.cmd(&["wallpaper", "list", "catppuccin/mocha", "--json"]);
+    let (ok, json, _) = env.cmd(&["wallpaper", "list", "catppuccin:mocha", "--json"]);
     assert!(ok);
     assert_eq!(json.trim(), "[]");
 
-    env.cmd(&["set", "catppuccin/mocha"]);
+    env.cmd(&["set", "catppuccin:mocha"]);
     let (ok, _, err) = env.cmd(&["wallpaper", "set", "random"]);
     assert!(!ok && err.contains("wallpaper set <file>"), "{err}");
 
@@ -296,7 +305,7 @@ fn wallpaper_set_random() {
 #[test]
 fn wallpaper_set_file() {
     let env = Env::new();
-    env.cmd(&["set", "catppuccin/mocha"]);
+    env.cmd(&["set", "catppuccin:mocha"]);
     std::fs::write(env.tmp.path().join("x.png"), "x").unwrap();
     let (ok, out, err) = env.cmd(&["wallpaper", "set", "x.png"]);
     assert!(ok, "{out}{err}");
@@ -354,7 +363,7 @@ fn doctor_reports_plugins() {
         "{out}"
     );
 
-    env.cmd(&["set", "catppuccin/mocha"]);
+    env.cmd(&["set", "catppuccin:mocha"]);
     let (ok, out, _) = env.cmd(&["doctor"]);
     assert!(ok, "{out}");
     assert!(out.contains("check failed: sick is not installed"), "{out}");
@@ -367,8 +376,8 @@ fn doctor_reports_plugins() {
     let (ok, json, _) = env.cmd(&["doctor", "--json"]);
     assert!(ok);
     let v: serde_json::Value = serde_json::from_str(&json).unwrap();
-    assert_eq!(v["current_theme"], "catppuccin/mocha");
-    assert_eq!(v["duplicate_families"][0], "catppuccin");
+    assert_eq!(v["current_theme"], "catppuccin:mocha");
+    assert_eq!(v["duplicate_themes"][0], "catppuccin");
     let sick = v["targets"]
         .as_array()
         .unwrap()
@@ -416,7 +425,7 @@ fn set_warns_about_missing_lock_entries() {
     text += "[plugins.mine]\npath = \"~/no/such/plugin\"\n";
     std::fs::write(&lock, text).unwrap();
 
-    let (ok, out, err) = env.cmd(&["set", "catppuccin/mocha"]);
+    let (ok, out, err) = env.cmd(&["set", "catppuccin:mocha"]);
     assert!(ok, "{out}{err}");
     assert_eq!(err.matches("themectl sync").count(), 1, "{err}");
     assert!(
@@ -431,10 +440,28 @@ fn set_warns_about_missing_lock_entries() {
 fn broken_lockfile_stops_commands() {
     let env = Env::new();
     std::fs::write(env.config().join("themectl.lock"), "<<<<<<< HEAD\n").unwrap();
-    for args in [&["set", "catppuccin/mocha"][..], &["list"]] {
+    for args in [&["set", "catppuccin:mocha"][..], &["list"]] {
         let (ok, _, err) = env.cmd(args);
         assert!(!ok && err.contains("themectl.lock"), "{err}");
     }
     let (ok, out, _) = env.cmd(&["doctor"]);
     assert!(!ok && out.contains("Lockfile       error"), "{out}");
+}
+
+#[test]
+fn doctor_names_an_old_current_id() {
+    let env = Env::new();
+    std::fs::create_dir_all(env.data()).unwrap();
+    std::fs::write(
+        env.data().join("state.toml"),
+        "theme = \"catppuccin/latte\"\n",
+    )
+    .unwrap();
+    let (_, json, _) = env.cmd(&["doctor", "--json"]);
+    let v: serde_json::Value = serde_json::from_str(&json).unwrap();
+    assert_eq!(v["current_theme"], "catppuccin/latte");
+    let error = v["theme_error"].as_str().unwrap();
+    assert!(error.contains("catppuccin/latte"), "{error}");
+    let (_, out, _) = env.cmd(&["doctor"]);
+    assert!(out.contains("catppuccin/latte"), "{out}");
 }

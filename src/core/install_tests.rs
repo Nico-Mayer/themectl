@@ -1,7 +1,7 @@
 use super::*;
 use crate::core::git::tests::Remote;
 use crate::core::store::Store;
-use crate::core::store::tests::{catppuccin, write_family};
+use crate::core::store::tests::{catppuccin, everforest, write_theme};
 
 const PLUGIN: &str = "name = \"ghostty\"\napi = 1\ndescription = \"Ghostty\"\n";
 
@@ -60,11 +60,64 @@ fn installs_a_theme() {
         .unwrap()
         .unwrap();
     assert_eq!((done.kind, done.name.as_str()), (Kind::Theme, "cat"));
-    assert!(done.variants.contains(&"cat/latte".to_string()));
+    assert!(done.ids.contains(&"cat:latte".to_string()));
     assert!(dirs.cloned_themes().join("cat/.git").exists());
     assert_eq!(Lock::load(&dirs.lock_file()).unwrap(), lock);
-    assert!(Store::new(&dirs, &lock).resolve("cat/mocha").is_ok());
+    assert!(Store::new(&dirs, &lock).resolve("cat:mocha").is_ok());
     assert!(!dirs.data.join(".tmp").read_dir().unwrap().any(|_| true));
+}
+
+#[test]
+fn installs_a_theme_without_variants() {
+    let (_tmp, dirs, mut lock) = setup();
+    let remote = Remote::new(&[("theme.toml", &everforest())]);
+    let done = install(
+        &dirs,
+        &mut lock,
+        &remote.url(),
+        None,
+        Some("forest"),
+        &mut yes,
+    )
+    .unwrap()
+    .unwrap();
+    assert_eq!(done.ids, ["forest"]);
+    assert!(Store::new(&dirs, &lock).resolve("forest").is_ok());
+}
+
+#[test]
+fn refuses_old_format_and_reserved_name() {
+    let (_tmp, dirs, mut lock) = setup();
+    let old = Remote::new(&[(
+        "theme.toml",
+        "[defaults]
+appearance = \"dark\"
+[variants.a]
+",
+    )]);
+    let e = err(install(
+        &dirs,
+        &mut lock,
+        &old.url(),
+        None,
+        Some("old"),
+        &mut yes,
+    ));
+    assert!(
+        e.contains("move the keys of [defaults] to the top level"),
+        "{e}"
+    );
+    let remote = theme_remote();
+    let e = err(install(
+        &dirs,
+        &mut lock,
+        &remote.url(),
+        None,
+        Some("random"),
+        &mut yes,
+    ));
+    assert!(e.contains("not allowed") && e.contains("--name"), "{e}");
+    assert!(lock.themes.is_empty());
 }
 
 #[test]
@@ -84,7 +137,7 @@ fn theme_conflicts() {
     let (_tmp, dirs, mut lock) = setup();
     let remote = theme_remote();
     let url = remote.url();
-    write_family(&dirs.own_themes(), "mine", &catppuccin());
+    write_theme(&dirs.own_themes(), "mine", &catppuccin());
     assert!(
         err(install(
             &dirs,
@@ -139,7 +192,7 @@ fn rejects_bad_sources() {
             Some("b"),
             &mut yes
         ))
-        .contains("no usable variant")
+        .contains("no theme in b resolves")
     );
     let remote = theme_remote();
     let e = err(install(
@@ -239,7 +292,7 @@ fn local_plugins() {
         dir
     );
 
-    let theme = write_family(tmp.path(), "a-theme", &catppuccin());
+    let theme = write_theme(tmp.path(), "a-theme", &catppuccin());
     let e = err(install(
         &dirs,
         &mut lock,

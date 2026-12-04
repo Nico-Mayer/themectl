@@ -7,7 +7,7 @@ use sha2::{Digest, Sha256};
 /// Where a relative `src` is looked up.
 pub enum Base<'a> {
     Plugin(&'a Path),
-    /// Variant folder first, then family folder, of theme `id`.
+    /// Variant folder first, then theme folder, of theme `id`.
     Theme {
         dirs: &'a [PathBuf],
         id: &'a str,
@@ -191,15 +191,15 @@ mod tests {
         let fam = tempfile::tempdir().unwrap();
         let variant = fam.path().join("latte");
         std::fs::create_dir_all(&variant).unwrap();
-        std::fs::write(fam.path().join("nvim.lua"), "family").unwrap();
-        std::fs::write(fam.path().join("eza.yml"), "family").unwrap();
+        std::fs::write(fam.path().join("nvim.lua"), "theme").unwrap();
+        std::fs::write(fam.path().join("eza.yml"), "theme").unwrap();
         std::fs::write(variant.join("nvim.lua"), "variant").unwrap();
         let dirs = [variant.clone(), fam.path().to_path_buf()];
         let found = asset(
             "nvim.lua",
             Base::Theme {
                 dirs: &dirs,
-                id: "catppuccin/latte",
+                id: "catppuccin:latte",
             },
             fam.path(),
             T,
@@ -210,7 +210,7 @@ mod tests {
             "eza.yml",
             Base::Theme {
                 dirs: &dirs,
-                id: "catppuccin/latte",
+                id: "catppuccin:latte",
             },
             fam.path(),
             T,
@@ -221,7 +221,7 @@ mod tests {
             "x.toml",
             Base::Theme {
                 dirs: &dirs,
-                id: "catppuccin/latte",
+                id: "catppuccin:latte",
             },
             fam.path(),
             T,
@@ -229,7 +229,7 @@ mod tests {
         .unwrap_err()
         .to_string();
         assert!(
-            err.contains("x.toml") && err.contains("theme catppuccin/latte"),
+            err.contains("x.toml") && err.contains("theme catppuccin:latte"),
             "{err}"
         );
         assert!(
@@ -237,7 +237,7 @@ mod tests {
                 "../../x",
                 Base::Theme {
                     dirs: &dirs,
-                    id: "catppuccin/latte"
+                    id: "catppuccin:latte"
                 },
                 fam.path(),
                 T

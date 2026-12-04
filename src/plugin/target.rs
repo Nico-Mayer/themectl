@@ -10,8 +10,7 @@ pub const HOOK_TIMEOUT: Duration = Duration::from_secs(30);
 
 #[derive(Debug, Clone, Serialize)]
 pub struct ThemeInfo {
-    pub family: String,
-    pub variant: String,
+    pub id: String,
     pub appearance: String,
 }
 
@@ -38,9 +37,9 @@ pub struct Input {
 pub struct Env {
     /// Download cache for `asset`.
     pub assets: PathBuf,
-    /// Variant folder, then family folder, for `asset(src, { from: "theme" })`.
+    /// Variant folder, then theme folder, for `asset(src, { from: "theme" })`.
     pub theme_dirs: Vec<PathBuf>,
-    /// `family/variant`, for messages.
+    /// The theme id, for messages.
     pub theme_id: String,
 }
 
@@ -245,8 +244,7 @@ pub mod tests {
     pub fn test_ctx(section: Option<serde_json::Value>) -> Ctx {
         Ctx {
             theme: ThemeInfo {
-                family: "test".into(),
-                variant: "dark".into(),
+                id: "test:dark".into(),
                 appearance: "dark".into(),
             },
             section,

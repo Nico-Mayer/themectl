@@ -21,7 +21,7 @@ struct Report {
     settings_error: Option<String>,
     lock_error: Option<String>,
     theme_error: Option<String>,
-    duplicate_families: Vec<String>,
+    duplicate_themes: Vec<String>,
     not_installed: Vec<String>,
     missing_local_plugins: Vec<String>,
     behind_lock: Vec<String>,
@@ -132,7 +132,7 @@ fn build(dirs: &Dirs) -> Report {
         settings_error,
         lock_error,
         theme_error,
-        duplicate_families: store.duplicates(),
+        duplicate_themes: store.duplicates(),
         not_installed: status
             .missing_git
             .iter()
@@ -173,9 +173,9 @@ fn print(r: &Report) {
     if let Some(e) = &r.theme_error {
         println!("Theme          error: {e}");
     }
-    for name in &r.duplicate_families {
+    for name in &r.duplicate_themes {
         println!(
-            "Warning: theme family {name} exists in both theme folders; the one in the config folder is used"
+            "Warning: theme {name} exists in both theme folders; the one in the config folder is used"
         );
     }
     if !r.not_installed.is_empty() {

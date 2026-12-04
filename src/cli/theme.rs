@@ -108,18 +108,13 @@ impl App {
     }
 
     pub fn with_new_wallpaper(&self, theme: &Theme, current: Option<&Path>) -> Option<PathBuf> {
-        wallpaper::pick(
-            &wallpaper::candidates(theme, &self.dirs, &self.store()),
-            current,
-        )
+        wallpaper::pick(&wallpaper::candidates(theme), current)
     }
 }
 
 #[derive(Serialize)]
 struct ListEntry<'a> {
     id: &'a str,
-    family: &'a str,
-    variant: &'a str,
     appearance: Appearance,
     current: bool,
 }
@@ -134,8 +129,6 @@ pub fn list(app: &App, filter: &AppearanceFilter, json: bool) -> anyhow::Result<
         .iter()
         .map(|t| ListEntry {
             id: &t.id,
-            family: &t.family,
-            variant: &t.variant,
             appearance: t.appearance,
             current: current.as_deref() == Some(t.id.as_str()),
         })
@@ -147,7 +140,7 @@ pub fn list(app: &App, filter: &AppearanceFilter, json: bool) -> anyhow::Result<
     if entries.is_empty() {
         let kind = filter.get().map(|a| format!("{a} ")).unwrap_or_default();
         println!(
-            "No {kind}themes found. Add a theme family to {}.",
+            "No {kind}themes found. Add a theme to {}.",
             app.dirs.own_themes().display()
         );
         return Ok(ExitCode::SUCCESS);
@@ -237,7 +230,7 @@ pub fn wallpaper(app: &App, cmd: WallpaperCommand) -> anyhow::Result<ExitCode> {
                 Some(id) => app.store().resolve(&id)?,
                 None => app.current()?.1,
             };
-            let candidates = wallpaper::candidates(&theme, &app.dirs, &app.store());
+            let candidates = wallpaper::candidates(&theme);
             if json {
                 let entries: Vec<_> = candidates
                     .iter()
@@ -258,7 +251,7 @@ pub fn wallpaper(app: &App, cmd: WallpaperCommand) -> anyhow::Result<ExitCode> {
                 );
             }
             let (_, theme) = app.current()?;
-            let candidates = wallpaper::candidates(&theme, &app.dirs, &app.store());
+            let candidates = wallpaper::candidates(&theme);
             if candidates.is_empty() {
                 bail!(
                     "theme {} has no wallpapers; run `themectl wallpaper set <file>` to use your own",

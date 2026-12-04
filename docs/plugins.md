@@ -44,8 +44,7 @@ palette = true            # optional: can build a theme from the palette
 ```
 
 These names are reserved: `system-appearance`, `wallpaper`, `appearance`,
-`palette`, `plugins`, `schedule`, `wallpaper_sources`, `defaults`,
-`variants`.
+`palette`, `plugins`, `schedule`, `defaults` and `variants`.
 
 ## Hooks
 
@@ -71,7 +70,7 @@ others.
 
 | Field | Value |
 | --- | --- |
-| `theme` | `{ family, variant, appearance }` |
+| `theme` | `{ id, appearance }`, for example `{ id: "catppuccin:latte", appearance: "light" }` |
 | `section` | the theme's `[my-plugin]` section, or `null` |
 | `palette` | every palette color as `#rrggbb` or `#rrggbbaa` |
 | `settings` | the user's `[my-plugin]` table from `themectl.toml` |
@@ -104,7 +103,8 @@ import { paths, fs, edit, exec, which, asset, color, log } from "themectl";
   `https://` URL, which is downloaded once and cached.
   `asset(src, { from: "theme" })` looks for a relative file in the theme
   instead: the variant folder first (`catppuccin/latte/nvim.lua`), then the
-  family folder (`catppuccin/nvim.lua`). Use it for files a theme ships,
+  theme folder (`catppuccin/nvim.lua`); a theme without variants has only
+  its folder. Use it for files a theme ships,
   such as a value from `ctx.section`.
 - `color.mix`, `color.lighten`, `color.darken`, `color.alpha` and
   `color.luminance` work on `#rrggbb` and `#rrggbbaa` strings.

@@ -45,12 +45,12 @@ expression: "serde_json::to_string_pretty(&s).unwrap()"
               "description": "A theme id, \"random\" for any dark theme, or a list of ids",
               "oneOf": [
                 {
-                  "pattern": "^(random|[^/]+/[^/]+)$",
+                  "pattern": "^[a-z0-9][a-z0-9._-]*(:[a-z0-9][a-z0-9._-]*)?$",
                   "type": "string"
                 },
                 {
                   "items": {
-                    "pattern": "^[^/]+/[^/]+$",
+                    "pattern": "^(?!random$)[a-z0-9][a-z0-9._-]*(:[a-z0-9][a-z0-9._-]*)?$",
                     "type": "string"
                   },
                   "minItems": 1,
@@ -78,12 +78,12 @@ expression: "serde_json::to_string_pretty(&s).unwrap()"
               "description": "A theme id, \"random\" for any light theme, or a list of ids",
               "oneOf": [
                 {
-                  "pattern": "^(random|[^/]+/[^/]+)$",
+                  "pattern": "^[a-z0-9][a-z0-9._-]*(:[a-z0-9][a-z0-9._-]*)?$",
                   "type": "string"
                 },
                 {
                   "items": {
-                    "pattern": "^[^/]+/[^/]+$",
+                    "pattern": "^(?!random$)[a-z0-9][a-z0-9._-]*(:[a-z0-9][a-z0-9._-]*)?$",
                     "type": "string"
                   },
                   "minItems": 1,

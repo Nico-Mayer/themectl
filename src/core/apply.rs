@@ -83,8 +83,7 @@ pub fn input(
     Input {
         ctx: Ctx {
             theme: ThemeInfo {
-                family: theme.family.clone(),
-                variant: theme.variant.clone(),
+                id: theme.id.clone(),
                 appearance: theme.appearance.to_string(),
             },
             section: theme.sections.get(name).cloned(),
@@ -96,7 +95,7 @@ pub fn input(
         palette_never: settings.palette_mode(name) == PaletteMode::Never,
         env: Env {
             assets: dirs.assets(),
-            theme_dirs: vec![theme.variant_dir(), theme.family_dir.clone()],
+            theme_dirs: theme.dirs(),
             theme_id: theme.id.clone(),
         },
     }
@@ -143,7 +142,7 @@ pub fn apply(
 mod tests {
     use super::*;
     use crate::core::store::Store;
-    use crate::core::store::tests::{catppuccin, write_family};
+    use crate::core::store::tests::{catppuccin, write_theme};
 
     fn path_entry(dir: &Path) -> Entry {
         Entry::Path {
@@ -170,7 +169,7 @@ mod tests {
     fn applies_example_plugin_and_saves_state() {
         let tmp = tempfile::tempdir().unwrap();
         let dirs = Dirs::under(tmp.path());
-        write_family(&dirs.own_themes(), "catppuccin", &catppuccin());
+        write_theme(&dirs.own_themes(), "catppuccin", &catppuccin());
         let lock = example_lock();
         let out_dir = tmp.path().join("terminal");
         let settings = Settings::parse(&format!(
@@ -179,7 +178,7 @@ mod tests {
         ))
         .unwrap();
         let theme = Store::new(&dirs, &lock)
-            .resolve("catppuccin/latte")
+            .resolve("catppuccin:latte")
             .unwrap();
         let wall = tmp.path().join("a.png");
 
@@ -197,7 +196,7 @@ mod tests {
         assert!(theme_file.contains("#eff1f5"), "{theme_file}");
 
         let state = State::load(&dirs.state_file()).unwrap();
-        assert_eq!(state.theme.as_deref(), Some("catppuccin/latte"));
+        assert_eq!(state.theme.as_deref(), Some("catppuccin:latte"));
         assert_eq!(state.wallpaper, Some(wall));
         assert!(dirs.config.join("schemas/theme.schema.json").exists());
         assert!(dirs.config.join("themectl.d.ts").exists());
@@ -254,7 +253,7 @@ mod tests {
     fn state_saved_on_partial_failure() {
         let tmp = tempfile::tempdir().unwrap();
         let dirs = Dirs::under(tmp.path());
-        write_family(&dirs.own_themes(), "catppuccin", &catppuccin());
+        write_theme(&dirs.own_themes(), "catppuccin", &catppuccin());
         let bad = tmp.path().join("bad");
         plugin(
             &bad,
@@ -265,22 +264,22 @@ mod tests {
         lock.plugins.insert("bad".into(), path_entry(&bad));
         let settings = Settings::parse("plugins = [\"bad\"]").unwrap();
         let theme = Store::new(&dirs, &lock)
-            .resolve("catppuccin/mocha")
+            .resolve("catppuccin:mocha")
             .unwrap();
         let out = apply(&dirs, &settings, &lock, &theme, None).unwrap();
         assert!(matches!(&out[0].1, Outcome::Failed { error } if error == "boom"));
         let state = State::load(&dirs.state_file()).unwrap();
-        assert_eq!(state.theme.as_deref(), Some("catppuccin/mocha"));
+        assert_eq!(state.theme.as_deref(), Some("catppuccin:mocha"));
     }
 
     #[test]
     fn apply_keeps_the_schedule_slot() {
         let tmp = tempfile::tempdir().unwrap();
         let dirs = Dirs::under(tmp.path());
-        write_family(&dirs.own_themes(), "catppuccin", &catppuccin());
+        write_theme(&dirs.own_themes(), "catppuccin", &catppuccin());
         let slot: jiff::Timestamp = "2026-11-29T18:00:00Z".parse().unwrap();
         State {
-            theme: Some("catppuccin/latte".into()),
+            theme: Some("catppuccin:latte".into()),
             wallpaper: None,
             slot_start: Some(slot),
         }
@@ -289,11 +288,11 @@ mod tests {
         let lock = Lock::default();
         let settings = Settings::parse("plugins = []").unwrap();
         let theme = Store::new(&dirs, &lock)
-            .resolve("catppuccin/mocha")
+            .resolve("catppuccin:mocha")
             .unwrap();
         apply(&dirs, &settings, &lock, &theme, None).unwrap();
         let state = State::load(&dirs.state_file()).unwrap();
-        assert_eq!(state.theme.as_deref(), Some("catppuccin/mocha"));
+        assert_eq!(state.theme.as_deref(), Some("catppuccin:mocha"));
         assert_eq!(state.slot_start, Some(slot));
     }
 }

@@ -45,13 +45,6 @@ fn palette() -> Value {
 fn spec(plugins: &[PluginSchemas]) -> Value {
     let mut props = Map::new();
     props.insert("appearance".into(), json!({ "enum": ["light", "dark"] }));
-    props.insert(
-        "wallpaper_sources".into(),
-        json!({
-            "description": "Theme ids (family/variant) or shared_wallpapers folder names",
-            "type": "array", "items": { "type": "string" }, "uniqueItems": true
-        }),
-    );
     props.insert("palette".into(), palette());
     for p in plugins {
         let schema = p
@@ -64,16 +57,15 @@ fn spec(plugins: &[PluginSchemas]) -> Value {
 }
 
 pub fn theme_schema(plugins: &[PluginSchemas]) -> Value {
-    json!({
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "title": "themectl theme",
+    let mut schema = spec(plugins);
+    schema["properties"]["variants"] = json!({
+        "description": "One theme per entry; each takes its keys from itself or from the top level",
         "type": "object",
-        "properties": {
-            "defaults": spec(plugins),
-            "variants": { "type": "object", "additionalProperties": spec(plugins) }
-        },
-        "additionalProperties": false
-    })
+        "additionalProperties": spec(plugins)
+    });
+    schema["$schema"] = json!("https://json-schema.org/draft/2020-12/schema");
+    schema["title"] = json!("themectl theme");
+    schema
 }
 
 pub fn settings_schema(plugins: &[PluginSchemas], builtins: &[&str]) -> Value {
@@ -94,8 +86,8 @@ pub fn settings_schema(plugins: &[PluginSchemas], builtins: &[&str]) -> Value {
                 "theme": {
                     "description": format!("A theme id, \"random\" for any {appearance} theme, or a list of ids"),
                     "oneOf": [
-                        { "type": "string", "pattern": "^(random|[^/]+/[^/]+)$" },
-                        { "type": "array", "items": { "type": "string", "pattern": "^[^/]+/[^/]+$" }, "minItems": 1 }
+                        { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]*(:[a-z0-9][a-z0-9._-]*)?$" },
+                        { "type": "array", "items": { "type": "string", "pattern": "^(?!random$)[a-z0-9][a-z0-9._-]*(:[a-z0-9][a-z0-9._-]*)?$" }, "minItems": 1 }
                     ]
                 }
             },
@@ -178,13 +170,15 @@ mod tests {
     fn theme_schema_snapshot() {
         let s = theme_schema(&[ghostty()]);
         assert_eq!(
-            s["properties"]["defaults"]["properties"]["ghostty"]["properties"]["theme"]["type"],
+            s["properties"]["ghostty"]["properties"]["theme"]["type"],
             "string"
         );
         assert_eq!(
             s["properties"]["variants"]["additionalProperties"]["properties"]["ghostty"],
-            s["properties"]["defaults"]["properties"]["ghostty"]
+            s["properties"]["ghostty"]
         );
+        assert!(s["properties"].get("defaults").is_none());
+        assert!(s["properties"].get("wallpaper_sources").is_none());
         insta::assert_snapshot!(serde_json::to_string_pretty(&s).unwrap());
     }
 

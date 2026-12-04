@@ -2,7 +2,7 @@
 
 /** The value every hook receives. */
 interface ThemectlContext {
-  theme: { family: string; variant: string; appearance: "light" | "dark" };
+  theme: { id: string; appearance: "light" | "dark" };
   /** The theme's merged section for this plugin, or null when it has none. */
   section: Record<string, unknown> | null;
   /** Every palette color as #rrggbb or #rrggbbaa; optional colors are derived. */
@@ -88,7 +88,7 @@ declare module "themectl" {
   /**
    * A relative file or an https:// URL (downloaded once, cached). Returns a local path.
    * Relative files come from the plugin directory, or with { from: "theme" } from the
-   * variant folder, then the family folder.
+   * variant folder, then the theme folder.
    */
   export function asset(src: string, options?: { from?: "plugin" | "theme" }): string;
 

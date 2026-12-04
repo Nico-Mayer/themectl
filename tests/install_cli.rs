@@ -6,9 +6,7 @@ use assert_cmd::Command;
 const PALETTE: &str = "background = \"#1e1e2e\"\nforeground = \"#cdd6f4\"\naccent = \"#cba6f7\"\nblack = \"#45475a\"\nred = \"#f38ba8\"\ngreen = \"#a6e3a1\"\nyellow = \"#f9e2af\"\nblue = \"#89b4fa\"\nmagenta = \"#f5c2e7\"\ncyan = \"#94e2d5\"\nwhite = \"#bac2de\"\nbright_black = \"#585b70\"\nbright_red = \"#f38ba8\"\nbright_green = \"#a6e3a1\"\nbright_yellow = \"#f9e2af\"\nbright_blue = \"#89b4fa\"\nbright_magenta = \"#f5c2e7\"\nbright_cyan = \"#94e2d5\"\nbright_white = \"#a6adc8\"\n";
 
 fn theme_toml() -> String {
-    format!(
-        "[defaults]\nappearance = \"dark\"\n\n[defaults.palette]\n{PALETTE}\n[variants.night]\n"
-    )
+    format!("appearance = \"dark\"\n\n[palette]\n{PALETTE}\n[variants.night]\n")
 }
 
 const PLUGIN: &str = "name = \"writer\"\napi = 1\ndescription = \"Writes the background\"\nversion = \"0.2.0\"\npalette = true\n";
@@ -138,7 +136,7 @@ fn theme_and_plugin_from_git() {
     let (ok, out, err) = env.cmd(&["install", &theme]);
     assert!(ok, "{out}{err}");
     assert!(
-        out.contains("Installed theme nord (") && out.contains("themectl set nord/night"),
+        out.contains("Installed theme nord (") && out.contains("themectl set nord:night"),
         "{out}"
     );
 
@@ -159,7 +157,7 @@ fn theme_and_plugin_from_git() {
     );
     assert!(out.contains("Installed plugin writer ("), "{out}");
 
-    let (ok, out, err) = env.cmd(&["set", "nord/night"]);
+    let (ok, out, err) = env.cmd(&["set", "nord:night"]);
     assert!(ok, "{out}{err}");
     assert_eq!(env.out(), "v1 #1e1e2e");
 
@@ -236,15 +234,15 @@ fn new_machine_sync_and_doctor() {
     let (ok, out, _) = env.cmd(&["sync"]);
     assert!(ok && out.contains("up to date"), "{out}");
     let (_, out, _) = env.cmd(&["list"]);
-    assert!(out.contains("nord/night"), "{out}");
+    assert!(out.contains("nord:night"), "{out}");
 }
 
 #[test]
 fn local_plugin_development() {
     let env = Env::new();
-    let fam = env.config().join("themes/nord");
-    std::fs::create_dir_all(&fam).unwrap();
-    std::fs::write(fam.join("theme.toml"), theme_toml()).unwrap();
+    let theme = env.config().join("themes/nord");
+    std::fs::create_dir_all(&theme).unwrap();
+    std::fs::write(theme.join("theme.toml"), theme_toml()).unwrap();
     let dir = env.tmp.path().join("my-plugin");
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(dir.join("plugin.toml"), PLUGIN).unwrap();
@@ -252,7 +250,7 @@ fn local_plugin_development() {
 
     let (ok, out, err) = env.cmd(&["install", "./my-plugin", "--yes"]);
     assert!(ok, "{out}{err}");
-    env.cmd(&["set", "nord/night"]);
+    env.cmd(&["set", "nord:night"]);
     assert_eq!(env.out(), "first #1e1e2e");
     std::fs::write(dir.join("index.js"), index("edited")).unwrap();
     env.cmd(&["refresh"]);

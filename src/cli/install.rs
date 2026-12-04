@@ -9,6 +9,7 @@ use crate::core::dirs::Dirs;
 use crate::core::install::{self, Change, PluginInfo, Report, short};
 use crate::core::lock::{self, Kind, Lock};
 use crate::core::state::State;
+use crate::core::store;
 
 /// The lock file is read only after `hold` succeeds, so a run that waited
 /// sees the entries of the run before it.
@@ -87,7 +88,7 @@ pub fn install(
     match done.kind {
         Kind::Theme => {
             println!("Installed theme {}{at}.", done.name);
-            if let Some(first) = done.variants.first() {
+            if let Some(first) = done.ids.first() {
                 println!("Apply it with `themectl set {first}`.");
             }
         }
@@ -104,7 +105,7 @@ pub fn uninstall(name: &str, kind: Option<Kind>, yes: bool) -> anyhow::Result<Ex
     if kind == Kind::Theme
         && current
             .as_deref()
-            .is_some_and(|id| id.split('/').next() == Some(name))
+            .is_some_and(|id| store::parse_id(id).is_some_and(|(theme, _)| theme == name))
     {
         tracing::warn!(
             "the current theme {} was part of {name}; run `themectl set` to choose another",

@@ -37,7 +37,7 @@ enum Command {
     },
     /// Apply a theme; `random` picks one, a picker opens without a theme
     Set {
-        /// Theme id (family/variant) or `random`
+        /// Theme id (name or name:variant) or `random`
         theme: Option<String>,
         #[command(flatten)]
         filter: AppearanceFilter,
@@ -74,7 +74,7 @@ enum Command {
         /// Folder inside the repository that holds the plugin
         #[arg(long)]
         subdir: Option<String>,
-        /// Name for a theme family (default: the repository name)
+        /// Name for a theme (default: the repository name)
         #[arg(long)]
         name: Option<String>,
         /// Install a plugin without asking
@@ -84,7 +84,7 @@ enum Command {
     /// Remove an installed theme or plugin
     #[command(visible_alias = "rm")]
     Uninstall {
-        /// Theme family or plugin name
+        /// Theme or plugin name
         name: String,
         /// Only look at themes
         #[arg(long, conflicts_with = "plugin")]

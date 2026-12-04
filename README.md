@@ -1,8 +1,9 @@
 # themectl
 
-Apply one theme across your tools with one command. A theme is a
-`family/variant` such as `catppuccin/latte`; themectl hands it to every
-enabled plugin and builtin in one parallel pass.
+Apply one theme across your tools with one command. A theme id is a name
+such as `everforest`, or `name:variant` such as `catppuccin:latte` for a
+theme with variants; themectl hands the theme to every enabled plugin and
+builtin in one parallel pass.
 
 ## Install
 
@@ -26,10 +27,10 @@ Installing themes and plugins needs `git`.
 ## Quick start
 
 ```sh
-themectl install https://github.com/themectl/catppuccin   # a theme family
+themectl install https://github.com/themectl/catppuccin   # a theme
 themectl install https://github.com/themectl/ghostty      # a plugin for your app
 themectl list                                             # see the themes
-themectl set catppuccin/mocha                             # apply one
+themectl set catppuccin:mocha                             # apply one
 themectl schedule enable                                  # optional: light by day, dark at night
 ```
 
@@ -71,7 +72,7 @@ in scripts, pass the theme or file.
 
 | Folder | Holds | Dotfiles |
 | --- | --- | --- |
-| `~/.config/themectl` | your `themes/`, `themectl.toml`, `themectl.lock`, `shared_wallpapers/`, generated `schemas/` and `themectl.d.ts` | yes, but ignore `schemas/` and `themectl.d.ts` |
+| `~/.config/themectl` | your `themes/`, `themectl.toml`, `themectl.lock`, generated `schemas/` and `themectl.d.ts` | yes, but ignore `schemas/` and `themectl.d.ts` |
 | `~/.local/share/themectl` (Windows: `%LOCALAPPDATA%\themectl`) | installed `plugins/` and `themes/`, `state.toml` (current theme and wallpaper), `auto.log` | no |
 
 `THEMECTL_CONFIG_DIR`, `THEMECTL_DATA_DIR` and `THEMECTL_CACHE_DIR` move
@@ -80,7 +81,7 @@ these folders, for example for a portable setup.
 ## Installing themes and plugins
 
 `themectl install <url>` takes an `https://` git url. A repository with
-`theme.toml` at its root is a theme family, one with `plugin.toml` a
+`theme.toml` at its root is a theme, one with `plugin.toml` a
 plugin; `--subdir` picks a plugin folder inside a larger repository.
 Themes are named after the repository (`--name` to choose another),
 plugins after their `plugin.toml`. Before a plugin is installed, themectl
@@ -101,7 +102,7 @@ only in a terminal, so the output that scripts read does not change.
 
 To find themes and plugins, `themectl search` lists GitHub repositories
 with the topic `themectl-theme` or `themectl-plugin`. Set `GITHUB_TOKEN` if
-GitHub limits your searches. To write your own theme family, see
+GitHub limits your searches. To write your own theme, see
 [docs/themes.md](docs/themes.md).
 
 ## Settings
@@ -128,11 +129,12 @@ the evening. Add `[schedule]` to `themectl.toml`:
 ```toml
 [schedule]
 light = { at = "07:00", theme = "random" }
-dark = { at = "19:00", theme = ["tokyo-night/storm", "nord/night"] }
+dark = { at = "19:00", theme = ["tokyo-night:storm", "nord:night"] }
 ```
 
-`at` is a local time as `HH:MM`. `theme` is a theme id, `random` (any
-theme with the slot's appearance) or a list to pick from. Then run
+`at` is a local time as `HH:MM`. `theme` is a theme id (`name` or
+`name:variant`), `random` (any theme with the slot's appearance) or a
+list to pick from. Then run
 `themectl schedule enable` once per machine. It registers a job that runs
 `themectl auto` every 5 minutes and at login: launchd on macOS, Task
 Scheduler on Windows, a systemd user timer on Linux.
@@ -181,22 +183,42 @@ They never edit your own config files: each writes its own `themectl` file,
 and you point your config at it once. To write a plugin, see
 [docs/plugins.md](docs/plugins.md).
 
+## Upgrading from themectl 1.x
+
+The theme format and theme ids changed.
+
+1. Upgrade themectl on every machine before you run `themectl update` or
+   `themectl sync`. `themectl.lock` is shared through your dotfiles, and
+   an older themectl cannot read themes in the new format.
+2. Update your own themes as described in
+   [docs/themes.md](docs/themes.md#coming-from-defaults): no `[defaults]`,
+   no `wallpaper_sources`.
+3. `shared_wallpapers/` is no longer used. Move the images you want into
+   the `wallpaper/` folder of your own themes.
+4. Theme ids use `:`: `catppuccin/latte` is now `catppuccin:latte`.
+   Rewrite the ids in `[schedule]`, then run `themectl set` once.
+5. `themectl list --json` prints `{ id, appearance, current }`; split `id`
+   at `:` if you need the theme and variant names.
+
 ## Coming from the Go version
 
 1. Install themectl as above; it replaces the Go binary.
 2. In `themectl.toml`, rename `integrations = [...]` to
    `plugins = [...]`, drop the per-app path settings, and change the
    schema line to `#:schema schemas/settings.schema.json`.
-3. Add a `[palette]` to every theme family, and rename family folders that
-   use other characters than lowercase letters, digits, dots, underscores
-   and dashes. Your own families in `themes/` keep working.
-4. Push shared families to git repositories and install them with
+3. Rewrite every theme in the current format (see
+   [docs/themes.md](docs/themes.md)): the shared keys at the top level,
+   variants in `[variants.<name>]`, a `[palette]`, and the theme's own
+   images in its `wallpaper/` folder. Rename theme folders that use other
+   characters than lowercase letters, digits, dots, underscores and
+   dashes.
+4. Push shared themes to git repositories and install them with
    `themectl install <url>`; this writes `themectl.lock`.
-5. Keep `themectl.toml`, `themectl.lock` and `shared_wallpapers/` in your
-   dotfiles on every OS; ignore `schemas/` and `themectl.d.ts`.
+5. Keep `themectl.toml` and `themectl.lock` in your dotfiles on every OS;
+   ignore `schemas/` and `themectl.d.ts`.
 6. Delete the old `current/` folder; themectl no longer uses it.
 7. On each machine, run `themectl sync`, then `themectl set` once: the
    current theme now lives in the data folder.
 
-App sections such as `[defaults.zed]` work again once the matching plugin
-is installed.
+App sections such as `[zed]` work again once the matching plugin is
+installed.
