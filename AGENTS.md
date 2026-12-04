@@ -96,7 +96,7 @@ Not covered by specs; the reasons are in the archived designs.
 - This repo is `Nico-Mayer/themectl`; the theme schema URL depends on that
   path. The GitHub org `themectl` holds the theme repos (topic
   `themectl-theme`) and one repo per plugin (topic `themectl-plugin`):
-  `ghostty`, `helix`, `zed`, `windows-terminal`, `yazi`, `eza`.
+  `ghostty`, `helix`, `herdr`, `zed`, `windows-terminal`, `yazi`.
 - Plugin repos come from the template `Nico-Mayer/agentic-template` and
   are built there; each holds its own decisions in its `AGENTS.md`.
 - Plugins never edit user configs (they live in dotfiles): they write only
