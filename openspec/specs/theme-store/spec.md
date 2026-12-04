@@ -2,8 +2,8 @@
 
 ## Purpose
 
-Defines how themectl finds theme families, reads `theme.toml`, resolves a
-`family/variant` into one theme with a full palette, and lists or picks
+Defines how themectl finds themes, reads `theme.toml`, resolves a theme id
+into one theme with a full palette, and lists or picks
 themes.
 
 ## Requirements
