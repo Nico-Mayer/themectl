@@ -1,8 +1,9 @@
 # themectl
 
 CLI that applies a `family/variant` theme to many tools in one pass. Rust,
-released as `1.0.0` from `main`. The core supports no apps itself: app
-support comes from JS plugins.
+in alpha (`0.x`), released from `main`; breaking changes are allowed and
+bump the minor version. The core supports no apps itself: app support
+comes from JS plugins.
 
 ## Setup
 
@@ -18,7 +19,8 @@ Run tasks with `mise run <task>`.
 - `fmt` - fix what hk can fix
 - `skills:sync` - resync agent skills
 - `release [next|major|minor|patch]` - bump, commit, tag and push from
-  `main`; the dist workflow builds the release
+  `main`; the dist workflow builds the release. `svu --v0` keeps it on
+  `0.x`; drop the flag to release `1.0.0`
 
 ## Layout
 

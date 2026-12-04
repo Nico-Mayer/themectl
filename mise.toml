@@ -49,7 +49,7 @@ shell = "bash -c"
 run = """
 set -e
 current=$(svu current --tag.prefix="")
-next=$(svu "$usage_bump" --tag.prefix="")
+next=$(svu "$usage_bump" --v0 --tag.prefix="")
 if [ "$next" = "$current" ]; then
   echo "nothing to release since $current" >&2
   exit 1
