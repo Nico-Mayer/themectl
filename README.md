@@ -167,19 +167,11 @@ Automation.
 
 ## Plugins
 
-themectl itself supports no apps; every app is a plugin. These live in the
-[`themectl`](https://github.com/themectl) organization:
+themectl itself supports no apps; every app is a plugin. Find them with
+`themectl search` or in the [`themectl`](https://github.com/themectl)
+organization.
 
-| Plugin | Platforms | Status |
-| --- | --- | --- |
-| [ghostty](https://github.com/themectl/ghostty) | macOS, Linux | not built yet |
-| [helix](https://github.com/themectl/helix) | all | not built yet |
-| [zed](https://github.com/themectl/zed) | all | not built yet |
-| [windows-terminal](https://github.com/themectl/windows-terminal) | Windows | not built yet |
-| [yazi](https://github.com/themectl/yazi) | all | not built yet |
-| [eza](https://github.com/themectl/eza) | all | not built yet |
-
-They never edit your own config files: each writes its own `themectl` file,
+Plugins never edit your own config files: each writes its own `themectl` file,
 and you point your config at it once. To write a plugin, see
 [docs/plugins.md](docs/plugins.md).
 
