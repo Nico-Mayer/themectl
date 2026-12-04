@@ -45,7 +45,7 @@ At runtime themectl SHALL ignore unknown keys in `plugin.toml` so newer plugins 
 - **THEN** it reports the key as an error
 
 ### Requirement: Plugin names
-`name` SHALL match `^[a-z0-9][a-z0-9-]*$` and SHALL NOT be a reserved name. Reserved names are the builtin names `system-appearance` and `wallpaper` and the core keys `appearance`, `palette`, `plugins`, `schedule`, `wallpaper_sources`, `defaults` and `variants`.
+`name` SHALL match `^[a-z0-9][a-z0-9-]*$` and SHALL NOT be a reserved name. Reserved names are the builtin names `system-appearance` and `wallpaper` and the core keys `appearance`, `palette`, `plugins`, `schedule`, `defaults` and `variants`.
 
 #### Scenario: Invalid characters
 - **WHEN** `name` is `Ghostty_Theme`
@@ -53,6 +53,10 @@ At runtime themectl SHALL ignore unknown keys in `plugin.toml` so newer plugins 
 
 #### Scenario: Reserved name
 - **WHEN** `name` is `palette`
+- **THEN** themectl rejects the plugin and states that the name is reserved
+
+#### Scenario: Old format key stays reserved
+- **WHEN** `name` is `defaults`
 - **THEN** themectl rejects the plugin and states that the name is reserved
 
 ### Requirement: API version

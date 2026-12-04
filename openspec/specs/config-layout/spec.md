@@ -8,7 +8,7 @@ state, what `themectl.toml` contains, and which files the core generates.
 ## Requirements
 
 ### Requirement: Config root
-The config root SHALL be `~/.config/themectl` on every OS, as in the Go version. `THEMECTL_CONFIG_DIR` SHALL override it. It holds the own `themes/`, `themectl.toml`, `themectl.lock`, `shared_wallpapers/` and the generated `schemas/` and `themectl.d.ts`.
+The config root SHALL be `~/.config/themectl` on every OS, as in the Go version. `THEMECTL_CONFIG_DIR` SHALL override it. It holds the own `themes/`, `themectl.toml`, `themectl.lock` and the generated `schemas/` and `themectl.d.ts`.
 
 #### Scenario: Default location
 - **WHEN** `THEMECTL_CONFIG_DIR` is unset
@@ -17,6 +17,10 @@ The config root SHALL be `~/.config/themectl` on every OS, as in the Go version.
 #### Scenario: Override
 - **WHEN** `THEMECTL_CONFIG_DIR=/tmp/cfg` is set
 - **THEN** themectl reads `/tmp/cfg/themectl.toml` and `/tmp/cfg/themes/`
+
+#### Scenario: Old shared wallpapers folder
+- **WHEN** the config root still has `shared_wallpapers/`
+- **THEN** themectl ignores it and uses none of its images
 
 ### Requirement: Data folder
 The data folder SHALL be `$XDG_DATA_HOME/themectl` (default `~/.local/share/themectl`) on macOS and Linux and `%LOCALAPPDATA%\themectl` on Windows. `THEMECTL_DATA_DIR` SHALL override it. It holds cloned `themes/` and `plugins/` and the state file, and is never meant for dotfiles.
@@ -33,8 +37,8 @@ The data folder SHALL hold `state.toml` with the current theme id, the current w
 - **THEN** themectl reports that no theme is set and suggests `themectl set`
 
 #### Scenario: State written after set
-- **WHEN** `themectl set catppuccin/latte` finishes
-- **THEN** `state.toml` names `catppuccin/latte` and the chosen wallpaper
+- **WHEN** `themectl set catppuccin:latte` finishes
+- **THEN** `state.toml` names `catppuccin:latte` and the chosen wallpaper
 
 #### Scenario: Manual set keeps the slot
 - **WHEN** `themectl set` runs after `auto` applied a slot
@@ -60,18 +64,18 @@ The data folder SHALL hold `state.toml` with the current theme id, the current w
 - **THEN** it describes `[schedule]` with its `light` and `dark` slots
 
 ### Requirement: Generated files
-On every command that loads plugins, the core SHALL write `schemas/theme.schema.json`, `schemas/settings.schema.json` and `themectl.d.ts` into the config root when their content differs. The theme schema SHALL describe `appearance`, `wallpaper_sources` and `palette` and include each installed plugin's `theme.schema.json` as the schema of its section; the settings schema SHALL do the same with `settings.schema.json`.
+On every command that loads plugins, the core SHALL write `schemas/theme.schema.json`, `schemas/settings.schema.json` and `themectl.d.ts` into the config root when their content differs. The theme schema SHALL describe `appearance`, `palette` and `variants` and include each installed plugin's `theme.schema.json` as the schema of its section; the settings schema SHALL do the same with `settings.schema.json`.
 
 #### Scenario: Plugin schema included
 - **WHEN** plugin `ghostty` ships `theme.schema.json`
-- **THEN** `schemas/theme.schema.json` uses it for `[defaults.ghostty]` and `[variants.<v>.ghostty]`
+- **THEN** `schemas/theme.schema.json` uses it for the top-level `[ghostty]` and `[variants.<v>.ghostty]`
 
 #### Scenario: Unchanged files untouched
 - **WHEN** nothing about the plugins changed since the last run
 - **THEN** the generated files are not rewritten
 
 ### Requirement: Published theme schema
-The repository SHALL contain `schemas/theme.schema.json`, published at `https://raw.githubusercontent.com/Nico-Mayer/themectl/main/schemas/theme.schema.json`, describing `appearance`, `wallpaper_sources` and `palette` and allowing any other table as a plugin section. It SHALL equal the theme schema the core generates without plugins.
+The repository SHALL contain `schemas/theme.schema.json`, published at `https://raw.githubusercontent.com/Nico-Mayer/themectl/main/schemas/theme.schema.json`, describing `appearance`, `palette` and `variants` and allowing any other table as a plugin section. It SHALL equal the theme schema the core generates without plugins.
 
 #### Scenario: Code changes the theme format
 - **WHEN** a core key changes and `schemas/theme.schema.json` is not regenerated

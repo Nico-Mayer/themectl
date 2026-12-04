@@ -7,11 +7,15 @@ Defines consistent, accessible, and actionable human-readable text across `theme
 ## Requirements
 
 ### Requirement: Consistent product voice
-Human-readable product text SHALL use a clear, direct, concise, and calm voice, with consistent terminology and sentence case for equivalent interface elements.
+Human-readable product text SHALL use a clear, direct, concise, and calm voice, with consistent terminology and sentence case for equivalent interface elements. A theme folder SHALL be called a theme and an entry of `[variants]` a variant; the word "family" SHALL NOT be used.
 
 #### Scenario: Equivalent concepts appear across commands
-- **WHEN** multiple commands refer to the same theme, family, appearance, plugin, or action
+- **WHEN** multiple commands refer to the same theme, variant, appearance, plugin, or action
 - **THEN** they use the same user-facing term and capitalization for that concept
+
+#### Scenario: Theme folder in messages
+- **WHEN** a message, help text or doc refers to a theme folder such as `catppuccin`
+- **THEN** it calls it a theme, not a family
 
 #### Scenario: User scans command help
 - **WHEN** `themectl` renders command, argument, or flag help
@@ -36,8 +40,8 @@ A human-readable error or warning SHALL identify what failed or what needs atten
 Interactive prompts SHALL state the decision being requested and SHALL disclose material consequences before a destructive or overwrite action is confirmed.
 
 #### Scenario: Local changes may be overwritten
-- **WHEN** an update would replace a theme family containing local changes
-- **THEN** the confirmation names that family and clearly states that continuing may discard its local changes
+- **WHEN** an update would replace a theme containing local changes
+- **THEN** the confirmation names that theme and clearly states that continuing may discard its local changes
 
 #### Scenario: User selects an item
 - **WHEN** an omitted argument causes `themectl` to open a selector
@@ -48,7 +52,7 @@ Progress, success, skip, warning, and status text SHALL name the relevant action
 
 #### Scenario: Operation completes successfully
 - **WHEN** a user-triggered mutation completes
-- **THEN** human-readable feedback confirms the completed action and identifies the affected theme, family, file, or resource when useful
+- **THEN** human-readable feedback confirms the completed action and identifies the affected theme, file, or resource when useful
 
 #### Scenario: Operation is skipped
 - **WHEN** `themectl` intentionally skips work
