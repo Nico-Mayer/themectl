@@ -26,7 +26,7 @@
 
 ## 5. Integration checks
 
-- [ ] 5.1 Run `mise run check` and verify it passes locally; push and verify CI passes on Ubuntu, macOS and Windows.
+- [x] 5.1 Run `mise run check` and verify it passes locally; push and verify CI passes on Ubuntu, macOS and Windows.
 - [x] 5.2 Manual check on Windows with the 16 installed entries: time `themectl update` with nothing new before and after the change (`hyperfine -r 3 "themectl update"`), and confirm the result lines and their order are unchanged.
 - [x] 5.3 Manual check: `themectl update 2> err.txt` writes no control characters, and Ctrl-C during the "Checking" wait stops the command, leaves no `git` process and the next run starts at once.
 - [x] 5.4 Run `openspec validate faster-update-check --strict` and verify it passes.
