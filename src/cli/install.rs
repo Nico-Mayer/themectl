@@ -42,8 +42,8 @@ pub fn trust_text(info: &PluginInfo) -> String {
     )
 }
 
-fn wait(title: &str, work: &mut (dyn FnMut() + Send)) {
-    feedback::wait(title, work)
+fn wait(title: &dyn Fn() -> String, work: &mut (dyn FnMut() + Send)) {
+    feedback::wait_live(title, work)
 }
 
 fn ask(title: &str, description: &str) -> anyhow::Result<bool> {

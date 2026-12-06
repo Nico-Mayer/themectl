@@ -18,13 +18,18 @@ fn line() -> MutexGuard<'static, Option<String>> {
 /// Runs `work` and shows a spinner on stderr when it takes longer than a
 /// moment. Never call it around a prompt.
 pub fn wait<T: Send>(title: &str, work: impl FnOnce() -> T + Send) -> T {
+    wait_live(&|| title.to_string(), work)
+}
+
+/// Like `wait`, but reads the title again for every frame.
+pub fn wait_live<T: Send>(title: &dyn Fn() -> String, work: impl FnOnce() -> T + Send) -> T {
     if !io::stderr().is_terminal() {
         return work();
     }
     spin(title, work)
 }
 
-fn spin<T: Send>(title: &str, work: impl FnOnce() -> T + Send) -> T {
+fn spin<T: Send>(title: &dyn Fn() -> String, work: impl FnOnce() -> T + Send) -> T {
     std::thread::scope(|s| {
         let (tx, rx) = mpsc::channel();
         let handle = s.spawn(move || {
@@ -38,7 +43,7 @@ fn spin<T: Send>(title: &str, work: impl FnOnce() -> T + Send) -> T {
                 Err(RecvTimeoutError::Disconnected) => break None,
                 Err(RecvTimeoutError::Timeout) => {
                     let frame = frames.next().expect("cycle never ends");
-                    draw(Some(format!("{frame} {title}")));
+                    draw(Some(format!("{frame} {}", title())));
                     timeout = FRAME;
                 }
             }
@@ -95,22 +100,51 @@ impl Write for LogWriter {
 mod tests {
     use super::*;
 
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    /// Tests that draw share the one spinner line.
+    static DRAWING: Mutex<()> = Mutex::new(());
+
+    fn working() -> String {
+        "Working".to_string()
+    }
+
     #[test]
     fn spin_returns_the_value_of_fast_work() {
+        let _drawing = DRAWING.lock().unwrap_or_else(|e| e.into_inner());
         let text = String::from("borrowed");
-        assert_eq!(spin("Working", || text.len()), 8);
+        assert_eq!(spin(&working, || text.len()), 8);
     }
 
     #[test]
     fn spin_passes_a_panic_on() {
-        let caught = std::panic::catch_unwind(|| spin("Working", || panic!("boom")));
+        let _drawing = DRAWING.lock().unwrap_or_else(|e| e.into_inner());
+        let caught = std::panic::catch_unwind(|| spin(&working, || panic!("boom")));
         let panic = caught.expect_err("the panic reaches the caller");
         assert_eq!(panic.downcast_ref::<&str>(), Some(&"boom"));
     }
 
     #[test]
     fn spin_leaves_no_line_behind_after_slow_work() {
-        spin("Working", || std::thread::sleep(DELAY + FRAME * 2));
+        let _drawing = DRAWING.lock().unwrap_or_else(|e| e.into_inner());
+        spin(&working, || std::thread::sleep(DELAY + FRAME * 2));
+        assert!(line().is_none());
+    }
+
+    #[test]
+    fn spin_draws_the_current_title() {
+        let _drawing = DRAWING.lock().unwrap_or_else(|e| e.into_inner());
+        let step = AtomicUsize::new(0);
+        let title = || format!("Checking {}/2", step.load(Ordering::SeqCst));
+        let (before, after) = spin(&title, || {
+            std::thread::sleep(DELAY + FRAME * 2);
+            let before = line().clone();
+            step.store(1, Ordering::SeqCst);
+            std::thread::sleep(FRAME * 3);
+            (before, line().clone())
+        });
+        assert!(before.is_some_and(|l| l.ends_with("Checking 0/2")));
+        assert!(after.is_some_and(|l| l.ends_with("Checking 1/2")));
         assert!(line().is_none());
     }
 

@@ -75,24 +75,36 @@ pub fn fetch(dir: &Path, url: &str, rev: &str) -> anyhow::Result<String> {
     fetch_within(dir, url, rev, STALL_SECS)
 }
 
-/// git ends the fetch itself when no data arrives for `stall_secs`, so it
-/// cleans up its own lock files and helper processes.
-fn fetch_within(dir: &Path, url: &str, rev: &str, stall_secs: u32) -> anyhow::Result<String> {
+/// git ends a network call itself when no data arrives for `stall_secs`, so
+/// it cleans up its own lock files and helper processes.
+fn run_network(dir: &Path, stall_secs: u32, args: &[&str]) -> anyhow::Result<String> {
     let stall = format!("http.lowSpeedTime={stall_secs}");
-    let args = [
-        "-c",
-        "http.lowSpeedLimit=1",
-        "-c",
-        &stall,
-        "fetch",
-        "--quiet",
-        "--depth",
-        "1",
-        url,
-        rev,
-    ];
-    run(dir, &args).with_context(|| format!("cannot fetch {rev} from {url}"))?;
+    let mut all = vec!["-c", "http.lowSpeedLimit=1", "-c", &stall];
+    all.extend_from_slice(args);
+    run(dir, &all)
+}
+
+fn fetch_within(dir: &Path, url: &str, rev: &str, stall_secs: u32) -> anyhow::Result<String> {
+    let args = ["fetch", "--quiet", "--depth", "1", url, rev];
+    run_network(dir, stall_secs, &args)
+        .with_context(|| format!("cannot fetch {rev} from {url}"))?;
     run(dir, &["rev-parse", "FETCH_HEAD"])
+}
+
+/// The commit of the default branch of `url`, without fetching it.
+pub fn remote_head(dir: &Path, url: &str) -> anyhow::Result<String> {
+    remote_head_within(dir, url, STALL_SECS)
+}
+
+fn remote_head_within(dir: &Path, url: &str, stall_secs: u32) -> anyhow::Result<String> {
+    let out = run_network(dir, stall_secs, &["ls-remote", url, "HEAD"])
+        .with_context(|| format!("cannot check {url} for new commits"))?;
+    out.lines()
+        .find_map(|line| match line.split_once('\t') {
+            Some((hash, "HEAD")) => Some(hash.to_string()),
+            _ => None,
+        })
+        .with_context(|| format!("{url} has no default branch"))
 }
 
 pub fn checkout(dir: &Path, commit: &str) -> anyhow::Result<()> {
@@ -317,6 +329,37 @@ pub mod tests {
         let remote = Remote::new(&[("theme.toml", "a")]);
         fetch_into(&clone, &remote.url(), "HEAD").unwrap();
         std::fs::remove_dir_all(&clone).unwrap();
+    }
+
+    #[test]
+    fn remote_head_reads_the_newest_commit_without_fetching() {
+        let remote = Remote::new(&[("theme.toml", "a")]);
+        let dest = tempfile::tempdir().unwrap();
+        let clone = dest.path().join("c");
+        let first = fetch_into(&clone, &remote.url(), "HEAD").unwrap();
+        assert_eq!(remote_head(&clone, &remote.url()).unwrap(), first);
+
+        let second = remote.commit(&[("theme.toml", "b")]);
+        assert_eq!(remote_head(&clone, &remote.url()).unwrap(), second);
+        assert_eq!(head(&clone).unwrap(), first);
+        assert!(show(&clone, &second, "theme.toml").unwrap().is_none());
+
+        let err = remote_head(&clone, "file:///nope/missing.git").unwrap_err();
+        assert!(format!("{err:#}").contains("file:///nope/missing.git"));
+    }
+
+    #[test]
+    fn stalled_remote_head_stops() {
+        let silent = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://127.0.0.1:{}/x", silent.local_addr().unwrap().port());
+        let dest = tempfile::tempdir().unwrap();
+        let clone = dest.path().join("c");
+        init(&clone).unwrap();
+
+        let start = std::time::Instant::now();
+        let err = remote_head_within(&clone, &url, 2).unwrap_err();
+        assert!(start.elapsed() < std::time::Duration::from_secs(60));
+        assert!(format!("{err:#}").contains(&url), "{err:#}");
     }
 
     #[test]

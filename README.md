@@ -91,14 +91,20 @@ scripts, pass `--yes`.
 Every install is pinned to a commit in `themectl.lock`. Keep that file in
 your dotfiles: on a new machine, `themectl sync` installs exactly the same
 commits, and `themectl update` moves everything to the newest commit.
-Both fetch their entries in parallel. A fetch stops when no data arrives
-for 120 seconds; that entry is reported as failed and the others continue.
+`update` first asks each remote for its newest commit and fetches only
+the entries that changed. If you edited files in a clone, both commands
+ask before they discard your edits, and only when they would move that
+clone. Both work on up to 8 entries at once. A network step stops when no
+data arrives for 120 seconds; that entry is reported as failed and the
+others continue.
 Folders in the data folder without an entry in `themectl.lock` are not
 loaded; `themectl doctor` lists them. `file://` urls work too, but only on
 the machine that has that path.
 
-Slow steps, such as a download, show a spinner. It is drawn on stderr and
-only in a terminal, so the output that scripts read does not change.
+Slow steps, such as a download, show a spinner. For several entries it
+shows how many are done and the one that has run the longest, for example
+`Checking 11/16  plugin zed`. It is drawn on stderr and only in a
+terminal, so the output that scripts read does not change.
 
 To find themes and plugins, `themectl search` lists GitHub repositories
 with the topic `themectl-theme` or `themectl-plugin`. Set `GITHUB_TOKEN` if

@@ -78,12 +78,14 @@ Not covered by specs; the reasons are in the archived designs.
 - Schemas are built by hand with `serde_json`, not `schemars`, because they
   combine plugin files. `themectl.d.ts` is written by hand and embedded; a
   test fails when it drifts from the JS API.
-- Git runs through the `git` binary: `init`, `fetch --depth 1` by `HEAD` or
-  commit, `checkout --detach`. Only in folders with `.git`, with
-  `GIT_CEILING_DIRECTORIES` set, repo variables removed and prompts off.
-  A fetch ends itself when no data arrives for 120 s
-  (`http.lowSpeedLimit=1`, `http.lowSpeedTime=120`); themectl never kills
-  git. `update` and `sync` fetch on scoped threads, at most 8 at once.
+- Git runs through the `git` binary: `init`, `ls-remote <url> HEAD`,
+  `fetch --depth 1` by `HEAD` or commit, `checkout --detach`. Only in
+  folders with `.git`, with `GIT_CEILING_DIRECTORIES` set, repo variables
+  removed and prompts off. A network call ends itself when no data arrives
+  for 120 s (`http.lowSpeedLimit=1`, `http.lowSpeedTime=120`); themectl
+  never kills git. `update` checks with `ls-remote` first and fetches only
+  changed entries. `update` and `sync` run network steps on a rolling queue
+  of scoped threads, at most 8 at once.
 - The Windows data folder is `%LOCALAPPDATA%` because etcetera's Windows
   data dir equals the config dir.
 - Release: `svu` + `cargo-release` + `dist` (shell and PowerShell

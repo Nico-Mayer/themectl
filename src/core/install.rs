@@ -1,4 +1,7 @@
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Mutex, MutexGuard};
 
 use anyhow::{Context, bail};
 
@@ -25,11 +28,12 @@ pub struct Installed {
 
 pub type Trust<'a> = &'a mut dyn FnMut(&PluginInfo) -> anyhow::Result<bool>;
 pub type ConfirmDiscard<'a> = &'a mut dyn FnMut(&Path) -> bool;
-/// Runs the work once; the caller may show the title while it runs.
-pub type Wait<'a> = &'a dyn Fn(&str, &mut (dyn FnMut() + Send));
+/// Runs the work once; the caller may show the title while it runs and
+/// read it again at any time, as it changes with the work.
+pub type Wait<'a> = &'a dyn Fn(&dyn Fn() -> String, &mut (dyn FnMut() + Send));
 pub type OnReport<'a> = &'a mut dyn FnMut(&Report);
 
-fn waited<T: Send>(wait: Wait, title: &str, work: impl FnOnce() -> T + Send) -> T {
+fn waited<T: Send>(wait: Wait, title: &dyn Fn() -> String, work: impl FnOnce() -> T + Send) -> T {
     let mut work = Some(work);
     let mut out = None;
     wait(title, &mut || {
@@ -42,27 +46,84 @@ fn waited<T: Send>(wait: Wait, title: &str, work: impl FnOnce() -> T + Send) -> 
 
 const PARALLEL: usize = 8;
 
-/// Runs `work` for every job, at most `limit` at once; results keep the
-/// order of `jobs`.
+/// Runs `work` for every job, at most `limit` at once; a new job starts as
+/// soon as one ends. Results keep the order of `jobs`.
 fn in_parallel<T: Sync, R: Send>(
     jobs: &[T],
     limit: usize,
     work: impl Fn(&T) -> R + Sync,
 ) -> Vec<R> {
-    let work = &work;
-    let mut out = Vec::with_capacity(jobs.len());
-    for chunk in jobs.chunks(limit) {
-        std::thread::scope(|s| {
-            let handles: Vec<_> = chunk.iter().map(|job| s.spawn(move || work(job))).collect();
-            for handle in handles {
-                match handle.join() {
-                    Ok(result) => out.push(result),
-                    Err(panic) => std::panic::resume_unwind(panic),
-                }
+    let next = AtomicUsize::new(0);
+    let (work, next) = (&work, &next);
+    let mut done: Vec<(usize, R)> = std::thread::scope(|s| {
+        let workers: Vec<_> = (0..limit.min(jobs.len()))
+            .map(|_| {
+                s.spawn(move || {
+                    let mut out = Vec::new();
+                    loop {
+                        let i = next.fetch_add(1, Ordering::Relaxed);
+                        let Some(job) = jobs.get(i) else { break out };
+                        out.push((i, work(job)));
+                    }
+                })
+            })
+            .collect();
+        let mut done = Vec::with_capacity(jobs.len());
+        for worker in workers {
+            match worker.join() {
+                Ok(out) => done.extend(out),
+                Err(panic) => std::panic::resume_unwind(panic),
             }
-        });
+        }
+        done
+    });
+    done.sort_unstable_by_key(|(i, _)| *i);
+    done.into_iter().map(|(_, result)| result).collect()
+}
+
+struct Progress<'a> {
+    verb: &'a str,
+    labels: Vec<&'a str>,
+    state: Mutex<(usize, BTreeSet<usize>)>,
+}
+
+impl<'a> Progress<'a> {
+    fn new(verb: &'a str, labels: Vec<&'a str>) -> Self {
+        Self {
+            verb,
+            labels,
+            state: Mutex::new((0, BTreeSet::new())),
+        }
     }
-    out
+
+    fn state(&self) -> MutexGuard<'_, (usize, BTreeSet<usize>)> {
+        self.state.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    fn start(&self, job: usize) {
+        self.state().1.insert(job);
+    }
+
+    fn finish(&self, job: usize) {
+        let mut state = self.state();
+        state.0 += 1;
+        state.1.remove(&job);
+    }
+
+    /// Jobs start in index order, so the lowest running index has run the
+    /// longest.
+    fn title(&self) -> String {
+        let verb = self.verb;
+        if let [label] = self.labels[..] {
+            return format!("{verb} {label}");
+        }
+        let state = self.state();
+        let counter = format!("{verb} {}/{}", state.0, self.labels.len());
+        match state.1.first() {
+            Some(&oldest) => format!("{counter}  {}", self.labels[oldest]),
+            None => counter,
+        }
+    }
 }
 
 /// One wait around the network work of all `jobs`, each with its label.
@@ -72,14 +133,19 @@ fn fetch_all<T: Sync, R: Send>(
     jobs: &[(String, T)],
     work: impl Fn(&T) -> R + Sync,
 ) -> Vec<R> {
-    let title = match jobs {
-        [] => return Vec::new(),
-        [(label, _)] => format!("{verb} {label}"),
-        _ => format!("{verb} {} entries", jobs.len()),
-    };
-    let work = &work;
-    waited(wait, &title, || {
-        in_parallel(jobs, PARALLEL, |(_, job)| work(job))
+    if jobs.is_empty() {
+        return Vec::new();
+    }
+    let progress = Progress::new(verb, jobs.iter().map(|(label, _)| label.as_str()).collect());
+    let indexed: Vec<_> = jobs.iter().map(|(_, job)| job).enumerate().collect();
+    let (work, progress) = (&work, &progress);
+    waited(wait, &|| progress.title(), || {
+        in_parallel(&indexed, PARALLEL, |&(i, job)| {
+            progress.start(i);
+            let out = work(job);
+            progress.finish(i);
+            out
+        })
     })
 }
 
@@ -154,7 +220,9 @@ fn install_git(
     let tmp = temp_dir(dirs)?;
     let dir = tmp.0.clone().expect("temp dir is set");
     let title = format!("Downloading {}", name_from_url(url));
-    let commit = waited(wait, &title, || git::fetch_into(&dir, url, "HEAD"))?;
+    let commit = waited(wait, &|| title.clone(), || {
+        git::fetch_into(&dir, url, "HEAD")
+    })?;
     let root = subdir.map_or(dir.clone(), |s| dir.join(s));
     let folder = subdir.unwrap_or("the repository root");
     let (is_theme, is_plugin) = (
@@ -361,28 +429,42 @@ pub fn update(
     wait: Wait,
     on_report: OnReport,
 ) -> anyhow::Result<Vec<Report>> {
-    let entries: Vec<_> = git_entries(lock, only)?
+    let mut entries: Vec<_> = git_entries(lock, only)?
         .into_iter()
         .map(|entry| {
             let dir = lock::clone_dir(dirs, entry.0, &entry.1);
-            let rejected = ready(&dir, confirm).err();
-            (entry, dir, rejected)
+            let done = cloned(&dir).err();
+            (entry, dir, done)
         })
         .collect();
-    let jobs: Vec<_> = entries
-        .iter()
-        .filter(|(_, _, rejected)| rejected.is_none())
-        .map(|((kind, name, url, ..), dir, _)| (format!("{kind} {name}"), (dir, url)))
-        .collect();
-    let mut fetched = fetch_all(wait, "Checking", &jobs, |(dir, url)| {
+
+    let checks = jobs(&entries);
+    let mut checked = fetch_all(wait, "Checking", &checks, |(dir, url)| {
+        Ok::<_, anyhow::Error>((git::remote_head(dir, url)?, git::head(dir)?))
+    })
+    .into_iter();
+    for ((.., pinned), _, done) in entries.iter_mut().filter(|e| e.2.is_none()) {
+        *done = match checked.next().expect("one result per job") {
+            Ok((remote, head)) if remote == *pinned && head == *pinned => Some(Change::UpToDate),
+            Ok(_) => None,
+            Err(e) => Some(Change::Failed(format!("{e:#}"))),
+        };
+    }
+
+    for (_, dir, done) in entries.iter_mut().filter(|e| e.2.is_none()) {
+        *done = ready(dir, confirm).err();
+    }
+
+    let fetches = jobs(&entries);
+    let mut fetched = fetch_all(wait, "Updating", &fetches, |(dir, url)| {
         git::fetch(dir, url, "HEAD")
     })
     .into_iter();
 
     let mut reports = Vec::new();
-    for ((kind, name, url, subdir, commit), dir, rejected) in entries {
+    for ((kind, name, url, subdir, commit), dir, done) in entries {
         let change =
-            match rejected {
+            match done {
                 Some(change) => change,
                 None => match fetched.next().expect("one result per job").and_then(|new| {
                     move_to(kind, &name, &url, subdir.as_deref(), &commit, &dir, new)
@@ -472,12 +554,14 @@ pub fn sync(
             let step = if !dir.exists() {
                 fetch(None, true)
             } else {
-                match ready(&dir, confirm) {
-                    Err(change) => Step::Report(change),
-                    Ok(()) => match git::head(&dir) {
-                        Ok(head) if head == entry.4 => Step::Report(Change::UpToDate),
-                        head => fetch(head.ok(), false),
-                    },
+                let head = cloned(&dir).ok().and_then(|()| git::head(&dir).ok());
+                if head.as_ref() == Some(&entry.4) {
+                    Step::Report(Change::UpToDate)
+                } else {
+                    match ready(&dir, confirm) {
+                        Err(change) => Step::Report(change),
+                        Ok(()) => fetch(head, false),
+                    }
                 }
             };
             (entry, dir, step)
@@ -521,9 +605,9 @@ pub fn sync(
     Ok(reports)
 }
 
-/// Checks that `dir` is a clone that may be changed; the error is the
-/// report to show instead.
-fn ready(dir: &Path, confirm: ConfirmDiscard) -> Result<(), Change> {
+/// Checks that `dir` is a git clone; the error is the report to show
+/// instead.
+fn cloned(dir: &Path) -> Result<(), Change> {
     if !dir.exists() {
         return Err(Change::Skipped(
             "not installed on this machine; run `themectl sync`".into(),
@@ -535,6 +619,13 @@ fn ready(dir: &Path, confirm: ConfirmDiscard) -> Result<(), Change> {
             dir.display()
         )));
     }
+    Ok(())
+}
+
+/// Checks that `dir` is a clone that may be changed; the error is the
+/// report to show instead.
+fn ready(dir: &Path, confirm: ConfirmDiscard) -> Result<(), Change> {
+    cloned(dir)?;
     match git::is_dirty(dir) {
         Ok(false) => Ok(()),
         Ok(true) if confirm(dir) => Ok(()),
@@ -547,6 +638,18 @@ fn ready(dir: &Path, confirm: ConfirmDiscard) -> Result<(), Change> {
 }
 
 pub(crate) type GitEntry = (Kind, String, String, Option<String>, String);
+
+/// An entry, its clone folder, and its report once it needs no more work.
+type Pending = (GitEntry, PathBuf, Option<Change>);
+
+/// Network jobs for the entries that still need work.
+fn jobs(entries: &[Pending]) -> Vec<(String, (&PathBuf, &String))> {
+    entries
+        .iter()
+        .filter(|(_, _, done)| done.is_none())
+        .map(|((kind, name, url, ..), dir, _)| (format!("{kind} {name}"), (dir, url)))
+        .collect()
+}
 
 pub(crate) fn git_entries(lock: &Lock, only: Option<&str>) -> anyhow::Result<Vec<GitEntry>> {
     let out: Vec<GitEntry> = lock

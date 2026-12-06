@@ -15,7 +15,7 @@ fn yes(_: &PluginInfo) -> anyhow::Result<bool> {
     Ok(true)
 }
 
-fn no_wait(_: &str, work: &mut (dyn FnMut() + Send)) {
+fn no_wait(_: &dyn Fn() -> String, work: &mut (dyn FnMut() + Send)) {
     work()
 }
 
@@ -376,6 +376,41 @@ fn update_moves_to_new_commit() {
 }
 
 #[test]
+fn update_fetches_nothing_when_nothing_is_new() {
+    let (_tmp, dirs, mut lock) = setup();
+    let remote = theme_remote();
+    install(&dirs, &mut lock, &remote.url(), None, Some("cat"), &mut yes).unwrap();
+    let fetch_head = dirs.cloned_themes().join("cat/.git/FETCH_HEAD");
+    std::fs::remove_file(&fetch_head).unwrap();
+
+    let titles = std::cell::RefCell::new(Vec::new());
+    let wait = |title: &dyn Fn() -> String, work: &mut (dyn FnMut() + Send)| {
+        titles.borrow_mut().push(title());
+        work()
+    };
+    let r = super::update(&dirs, &mut lock, None, &mut never, &wait, &mut |_| {}).unwrap();
+    assert_eq!(r[0].change, Change::UpToDate);
+    assert_eq!(*titles.borrow(), ["Checking theme cat"]);
+    assert!(!fetch_head.exists());
+}
+
+#[test]
+fn update_moves_a_clone_back_to_the_pinned_commit() {
+    let (_tmp, dirs, mut lock) = setup();
+    let remote = theme_remote();
+    install(&dirs, &mut lock, &remote.url(), None, Some("cat"), &mut yes).unwrap();
+    let clone = dirs.cloned_themes().join("cat");
+    let old = git::head(&clone).unwrap();
+    let new = remote.commit(&[("README.md", "x")]);
+    update(&dirs, &mut lock, None, &mut never).unwrap();
+    git::checkout(&clone, &old).unwrap();
+
+    let r = update(&dirs, &mut lock, None, &mut never).unwrap();
+    assert!(matches!(&r[0].change, Change::Moved { to, .. } if *to == new));
+    assert_eq!(git::head(&clone).unwrap(), new);
+}
+
+#[test]
 fn update_refuses_breaking_plugins() {
     let (_tmp, dirs, mut lock) = setup();
     let remote = Remote::new(&[("plugin.toml", PLUGIN), ("index.js", "")]);
@@ -407,8 +442,14 @@ fn update_and_sync_respect_local_changes() {
     let (_tmp, dirs, mut lock) = setup();
     let remote = theme_remote();
     install(&dirs, &mut lock, &remote.url(), None, Some("cat"), &mut yes).unwrap();
+    let notes = dirs.cloned_themes().join("cat/notes.txt");
+    std::fs::write(&notes, "mine").unwrap();
+    let mut not_asked = |dir: &Path| panic!("asked about {}", dir.display());
+    let r = update(&dirs, &mut lock, None, &mut not_asked).unwrap();
+    assert_eq!(r[0].change, Change::UpToDate);
+    assert_eq!(std::fs::read_to_string(&notes).unwrap(), "mine");
+
     remote.commit(&[("README.md", "x")]);
-    std::fs::write(dirs.cloned_themes().join("cat/notes.txt"), "mine").unwrap();
     let r = update(&dirs, &mut lock, None, &mut never).unwrap();
     assert!(
         matches!(&r[0].change, Change::Skipped(m) if m.contains("local changes")),
@@ -417,6 +458,26 @@ fn update_and_sync_respect_local_changes() {
     );
     let r = update(&dirs, &mut lock, None, &mut always).unwrap();
     assert!(matches!(r[0].change, Change::Moved { .. }));
+
+    let clone = dirs.cloned_themes().join("cat");
+    let pinned = git::head(&clone).unwrap();
+    std::fs::write(&notes, "mine").unwrap();
+    let r = sync(&dirs, &lock, &mut not_asked).unwrap();
+    assert_eq!(r[0].change, Change::UpToDate);
+    assert_eq!(std::fs::read_to_string(&notes).unwrap(), "mine");
+
+    let mut asked = 0;
+    let mut count = |_: &Path| {
+        asked += 1;
+        false
+    };
+    let other = remote.commit(&[("README.md", "y")]);
+    git::fetch(&clone, &remote.url(), "HEAD").unwrap();
+    git::checkout(&clone, &other).unwrap();
+    let r = sync(&dirs, &lock, &mut count).unwrap();
+    assert!(matches!(&r[0].change, Change::Skipped(m) if m.contains("local changes")));
+    assert_eq!(asked, 1);
+    assert_ne!(git::head(&clone).unwrap(), pinned);
 }
 
 #[test]
@@ -515,8 +576,8 @@ fn update_and_sync_report_each_entry_and_wait_only_for_the_network() {
     std::fs::write(dirs.cloned_themes().join("b/notes.txt"), "mine").unwrap();
 
     let titles = std::cell::RefCell::new(Vec::new());
-    let wait = |title: &str, work: &mut (dyn FnMut() + Send)| {
-        titles.borrow_mut().push(title.to_string());
+    let wait = |title: &dyn Fn() -> String, work: &mut (dyn FnMut() + Send)| {
+        titles.borrow_mut().push(title());
         work()
     };
     let lock_file = dirs.lock_file();
@@ -531,7 +592,7 @@ fn update_and_sync_report_each_entry_and_wait_only_for_the_network() {
     let reports = super::update(&dirs, &mut lock, None, &mut never, &wait, &mut on_report).unwrap();
     assert_eq!(reports.len(), 2);
     assert_eq!(seen.len(), 2);
-    assert_eq!(*titles.borrow(), ["Checking theme a"]);
+    assert_eq!(*titles.borrow(), ["Checking 0/2", "Updating theme a"]);
     assert_eq!(seen[0], ("a".to_string(), new.clone()));
     assert_eq!(seen[1].0, "b");
     assert_ne!(seen[1].1, new);
@@ -545,7 +606,28 @@ fn update_and_sync_report_each_entry_and_wait_only_for_the_network() {
     })
     .unwrap();
     assert_eq!(names, ["a", "b"]);
-    assert_eq!(*titles.borrow(), ["Installing 2 entries"]);
+    assert_eq!(*titles.borrow(), ["Installing 0/2"]);
+}
+
+#[test]
+fn progress_names_the_count_and_the_oldest_running_job() {
+    let one = Progress::new("Checking", vec!["theme nord"]);
+    assert_eq!(one.title(), "Checking theme nord");
+    one.start(0);
+    assert_eq!(one.title(), "Checking theme nord");
+
+    let three = Progress::new("Checking", vec!["theme a", "theme b", "plugin c"]);
+    assert_eq!(three.title(), "Checking 0/3");
+    three.start(0);
+    three.start(1);
+    assert_eq!(three.title(), "Checking 0/3  theme a");
+    three.start(2);
+    three.finish(0);
+    assert_eq!(three.title(), "Checking 1/3  theme b");
+    three.finish(1);
+    assert_eq!(three.title(), "Checking 2/3  plugin c");
+    three.finish(2);
+    assert_eq!(three.title(), "Checking 3/3");
 }
 
 #[test]
@@ -588,14 +670,40 @@ fn in_parallel_overlaps_jobs_up_to_the_limit() {
 }
 
 #[test]
-fn update_asks_for_every_clone_before_the_network() {
+fn in_parallel_starts_the_next_job_while_a_slow_one_runs() {
+    use std::sync::{Condvar, Mutex};
+    use std::time::Duration;
+
+    let last_done = Mutex::new(false);
+    let signal = Condvar::new();
+    let out = in_parallel(&[0, 1, 2], 2, |&n| {
+        if n == 0 {
+            let done = last_done.lock().unwrap();
+            let (done, _) = signal
+                .wait_timeout_while(done, Duration::from_secs(10), |done| !*done)
+                .unwrap();
+            return *done;
+        }
+        if n == 2 {
+            *last_done.lock().unwrap() = true;
+            signal.notify_all();
+        }
+        true
+    });
+    assert_eq!(out, [true, true, true]);
+}
+
+#[test]
+fn update_asks_only_for_changed_clones_before_the_fetch() {
     let (_tmp, dirs, mut lock) = setup();
     let remote = theme_remote();
     for name in ["a", "b", "c"] {
         install(&dirs, &mut lock, &remote.url(), None, Some(name), &mut yes).unwrap();
     }
+    let quiet = theme_remote();
+    install(&dirs, &mut lock, &quiet.url(), None, Some("d"), &mut yes).unwrap();
     remote.commit(&[("README.md", "x")]);
-    for name in ["a", "c"] {
+    for name in ["a", "c", "d"] {
         std::fs::write(dirs.cloned_themes().join(name).join("notes.txt"), "mine").unwrap();
     }
 
@@ -605,20 +713,24 @@ fn update_asks_for_every_clone_before_the_network() {
         events.borrow_mut().push(format!("ask {}", name_of(dir)));
         name_of(dir) == "c"
     };
-    let wait = |title: &str, work: &mut (dyn FnMut() + Send)| {
-        events.borrow_mut().push(title.to_string());
+    let wait = |title: &dyn Fn() -> String, work: &mut (dyn FnMut() + Send)| {
+        events.borrow_mut().push(title());
         work()
     };
     let r = super::update(&dirs, &mut lock, None, &mut confirm, &wait, &mut |_| {}).unwrap();
-    assert_eq!(*events.borrow(), ["ask a", "ask c", "Checking 2 entries"]);
+    assert_eq!(
+        *events.borrow(),
+        ["Checking 0/4", "ask a", "ask c", "Updating 0/2"]
+    );
     assert!(matches!(r[0].change, Change::Skipped(_)));
     assert!(matches!(r[1].change, Change::Moved { .. }));
     assert!(matches!(r[2].change, Change::Moved { .. }));
+    assert_eq!(r[3].change, Change::UpToDate);
 
     events.borrow_mut().clear();
     let r = super::update(&dirs, &mut lock, Some("a"), &mut never, &wait, &mut |_| {}).unwrap();
     assert!(matches!(r[0].change, Change::Skipped(_)));
-    assert!(events.borrow().is_empty());
+    assert_eq!(*events.borrow(), ["Checking theme a"]);
 }
 
 #[test]
